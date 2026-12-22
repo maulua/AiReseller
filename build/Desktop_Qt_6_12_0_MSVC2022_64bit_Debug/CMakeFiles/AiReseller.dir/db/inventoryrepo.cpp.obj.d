@@ -316,5 +316,11 @@ C:/Qt/6.12.0/msvc2022_64/include/QtCore/qabstractitemmodel.h
 C:/Qt/6.12.0/msvc2022_64/include/QtSql/QSqlError
 C:/Qt/6.12.0/msvc2022_64/include/QtSql/qsqlerror.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/QString
+C:/Qt/6.12.0/msvc2022_64/include/QtSql/QSqlRecord
+C:/Qt/6.12.0/msvc2022_64/include/QtSql/qsqlrecord.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/QPair
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/QList
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/QDateTime
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qdatetime.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qcalendar.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qlocale.h

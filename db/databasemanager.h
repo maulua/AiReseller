@@ -6,6 +6,7 @@
 #include <QSqlQueryModel>
 #include <QSqlError>
 #include <QString>
+#include <QSqlRecord>
 
 struct DashboardKpis {
     int totalSkus = 0;
@@ -41,6 +42,7 @@ public:
     void loadTransactions(QSqlQueryModel *model);
     void loadExpenses(QSqlQueryModel *model);
     void loadTaxSummary(QSqlQueryModel *model, int taxYear);
+
 
 private:
     QSqlDatabase m_db;

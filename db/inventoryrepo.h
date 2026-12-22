@@ -4,7 +4,7 @@
 #include "db/databasemanager.h"
 #include <QPair>
 #include <QList>
-
+#include <QDateTime>
 class InventoryRepo {
 public:
     explicit InventoryRepo(DatabaseManager &db);
@@ -35,6 +35,9 @@ public:
     bool updateSkuDetails(const QString &skuCode, const QString &title,
                           const QString &brand, const QString &binLocation,
                           int reorderPoint);
+    bool backfillShortageLot(const QString &skuCode, int qtyBought,
+                             double unitCost, const QString &sourceRef,
+                             int *coveredSalesOut = nullptr);
 
 private:
     DatabaseManager &m_db;

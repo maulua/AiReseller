@@ -61,6 +61,7 @@ D:/My_Work/git/AiReseller/build/Desktop_Qt_6_12_0_MSVC2022_64bit_Debug/AiReselle
   C:/Qt/6.12.0/msvc2022_64/include/QtCore/QList \
   C:/Qt/6.12.0/msvc2022_64/include/QtCore/QPair \
   C:/Qt/6.12.0/msvc2022_64/include/QtCore/QPoint \
+  C:/Qt/6.12.0/msvc2022_64/include/QtCore/QSortFilterProxyModel \
   C:/Qt/6.12.0/msvc2022_64/include/QtCore/QString \
   C:/Qt/6.12.0/msvc2022_64/include/QtCore/q17memory.h \
   C:/Qt/6.12.0/msvc2022_64/include/QtCore/q20bit.h \
@@ -72,6 +73,7 @@ D:/My_Work/git/AiReseller/build/Desktop_Qt_6_12_0_MSVC2022_64bit_Debug/AiReselle
   C:/Qt/6.12.0/msvc2022_64/include/QtCore/q23type_traits.h \
   C:/Qt/6.12.0/msvc2022_64/include/QtCore/q23utility.h \
   C:/Qt/6.12.0/msvc2022_64/include/QtCore/qabstractitemmodel.h \
+  C:/Qt/6.12.0/msvc2022_64/include/QtCore/qabstractproxymodel.h \
   C:/Qt/6.12.0/msvc2022_64/include/QtCore/qalgorithms.h \
   C:/Qt/6.12.0/msvc2022_64/include/QtCore/qalloc.h \
   C:/Qt/6.12.0/msvc2022_64/include/QtCore/qanystringview.h \
@@ -156,6 +158,7 @@ D:/My_Work/git/AiReseller/build/Desktop_Qt_6_12_0_MSVC2022_64bit_Debug/AiReselle
   C:/Qt/6.12.0/msvc2022_64/include/QtCore/qsharedpointer.h \
   C:/Qt/6.12.0/msvc2022_64/include/QtCore/qsharedpointer_impl.h \
   C:/Qt/6.12.0/msvc2022_64/include/QtCore/qsize.h \
+  C:/Qt/6.12.0/msvc2022_64/include/QtCore/qsortfilterproxymodel.h \
   C:/Qt/6.12.0/msvc2022_64/include/QtCore/qspan.h \
   C:/Qt/6.12.0/msvc2022_64/include/QtCore/qstdlibdetection.h \
   C:/Qt/6.12.0/msvc2022_64/include/QtCore/qstring.h \
@@ -238,10 +241,12 @@ D:/My_Work/git/AiReseller/build/Desktop_Qt_6_12_0_MSVC2022_64bit_Debug/AiReselle
   C:/Qt/6.12.0/msvc2022_64/include/QtSql/QSqlError \
   C:/Qt/6.12.0/msvc2022_64/include/QtSql/QSqlQuery \
   C:/Qt/6.12.0/msvc2022_64/include/QtSql/QSqlQueryModel \
+  C:/Qt/6.12.0/msvc2022_64/include/QtSql/QSqlRecord \
   C:/Qt/6.12.0/msvc2022_64/include/QtSql/qsqldatabase.h \
   C:/Qt/6.12.0/msvc2022_64/include/QtSql/qsqlerror.h \
   C:/Qt/6.12.0/msvc2022_64/include/QtSql/qsqlquery.h \
   C:/Qt/6.12.0/msvc2022_64/include/QtSql/qsqlquerymodel.h \
+  C:/Qt/6.12.0/msvc2022_64/include/QtSql/qsqlrecord.h \
   C:/Qt/6.12.0/msvc2022_64/include/QtSql/qtsql-config.h \
   C:/Qt/6.12.0/msvc2022_64/include/QtSql/qtsqlexports.h \
   C:/Qt/6.12.0/msvc2022_64/include/QtSql/qtsqlglobal.h \
@@ -253,6 +258,7 @@ D:/My_Work/git/AiReseller/build/Desktop_Qt_6_12_0_MSVC2022_64bit_Debug/AiReselle
   C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/QMainWindow \
   C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/QSpinBox \
   C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/QTableView \
+  C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/QTableWidget \
   C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qabstractitemdelegate.h \
   C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qabstractitemview.h \
   C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qabstractscrollarea.h \
@@ -272,6 +278,7 @@ D:/My_Work/git/AiReseller/build/Desktop_Qt_6_12_0_MSVC2022_64bit_Debug/AiReselle
   C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qstyleoption.h \
   C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qtabbar.h \
   C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qtableview.h \
+  C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qtablewidget.h \
   C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qtabwidget.h \
   C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qtwidgets-config.h \
   C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qtwidgetsexports.h \

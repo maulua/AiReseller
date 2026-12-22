@@ -278,3 +278,193 @@ bool InventoryRepo::updateSkuDetails(const QString &skuCode, const QString &titl
     if (!q.exec()) { m_db.setLastError(q.lastError().text()); return false; }
     return true;
 }
+
+bool InventoryRepo::backfillShortageLot(const QString &skuCode, int qtyBought,
+                                        double unitCost, const QString &sourceRef,
+                                        int *coveredSalesOut) {
+    if (qtyBought <= 0) {
+        m_db.setLastError("Quantity bought must be > 0.");
+        return false;
+    }
+
+    QSqlDatabase db = m_db.database();
+    if (!db.transaction()) {
+        m_db.setLastError(db.lastError().text());
+        return false;
+    }
+
+    // 1. Lookup sku_id (close cursor before writes for QODBC)
+    qint64 skuId = 0;
+    {
+        QSqlQuery q(db);
+        q.prepare("SELECT sku_id FROM internal_skus WHERE sku_code = :c");
+        q.bindValue(":c", skuCode.trimmed());
+        if (!q.exec() || !q.next()) {
+            m_db.setLastError("SKU not found: " + skuCode);
+            db.rollback();
+            return false;
+        }
+        skuId = q.value(0).toLongLong();
+        q.finish();
+    }
+
+    // 2. Load uncosted SALE movements oldest-first
+    struct ShortageRow {
+        qint64 movId;
+        int qtyDelta;
+        qint64 orderLineId;
+        QDateTime createdAt;
+    };
+    QList<ShortageRow> shortages;
+    {
+        QSqlQuery sq(db);
+        sq.prepare("SELECT movement_id, qty_delta, COALESCE(order_line_id, 0), created_at "
+                   "FROM inventory_movements "
+                   "WHERE sku_id = :sid AND movement_type = 'SALE' AND lot_id IS NULL "
+                   "ORDER BY created_at ASC, movement_id ASC");
+        sq.bindValue(":sid", skuId);
+        if (!sq.exec()) {
+            m_db.setLastError("Read shortages failed: " + sq.lastError().text());
+            db.rollback();
+            return false;
+        }
+        while (sq.next()) {
+            shortages.append({
+                sq.value(0).toLongLong(),
+                sq.value(1).toInt(),
+                sq.value(2).toLongLong(),
+                sq.value(3).toDateTime()
+            });
+        }
+        sq.finish();
+    }
+
+    // Date the lot slightly before the oldest uncosted sale so FIFO order stays clean
+    QDateTime receivedAt = shortages.isEmpty()
+                               ? QDateTime::currentDateTime()
+                               : shortages.first().createdAt.addSecs(-60);
+
+    // 3. Insert backfilled PURCHASE lot
+    {
+        QSqlQuery lq(db);
+        lq.prepare("INSERT INTO inventory_lots "
+                   "(sku_id, received_at, source_ref, unit_cost, qty_received, qty_remaining) "
+                   "VALUES (:sid, :dt, :ref, :cost, :q, :q)");
+        lq.bindValue(":sid", skuId);
+        lq.bindValue(":dt", receivedAt);
+        lq.bindValue(":ref", sourceRef.isEmpty() ? "BACKFILL_RECEIPT" : sourceRef);
+        lq.bindValue(":cost", unitCost);
+        lq.bindValue(":q", qtyBought);
+        if (!lq.exec()) {
+            m_db.setLastError("Insert lot failed: " + lq.lastError().text());
+            db.rollback();
+            return false;
+        }
+        lq.finish();
+    }
+
+    qint64 lotId = 0;
+    {
+        QSqlQuery idQ(db);
+        if (idQ.exec("SELECT LAST_INSERT_ID()") && idQ.next())
+            lotId = idQ.value(0).toLongLong();
+    }
+    if (lotId <= 0) {
+        m_db.setLastError("Could not retrieve new lot_id.");
+        db.rollback();
+        return false;
+    }
+
+    // 4. Record PURCHASE movement
+    {
+        QSqlQuery pq(db);
+        pq.prepare("INSERT INTO inventory_movements "
+                   "(sku_id, lot_id, movement_type, qty_delta, unit_cost, note, created_at) "
+                   "VALUES (:sid, :lid, 'PURCHASE', :q, :cost, :note, :dt)");
+        pq.bindValue(":sid", skuId);
+        pq.bindValue(":lid", lotId);
+        pq.bindValue(":q", qtyBought);
+        pq.bindValue(":cost", unitCost);
+        pq.bindValue(":note", sourceRef.isEmpty() ? "Backfill forgotten purchase" : sourceRef);
+        pq.bindValue(":dt", receivedAt);
+        if (!pq.exec()) {
+            m_db.setLastError("Insert PURCHASE movement failed: " + pq.lastError().text());
+            db.rollback();
+            return false;
+        }
+        pq.finish();
+    }
+
+    // 5. Cover uncosted SALE movements & backfill order_lines.line_cogs
+    int rem = qtyBought;
+    int covered = 0;
+    for (const auto &s : shortages) {
+        if (rem <= 0) break;
+        int need = -s.qtyDelta;
+        if (need <= 0) continue;
+
+        int cover = qMin(rem, need);
+        double addedCogs = cover * unitCost;
+
+        QSqlQuery mq(db);
+        mq.prepare("UPDATE inventory_movements SET lot_id = :lid, unit_cost = :cost "
+                   "WHERE movement_id = :mid");
+        mq.bindValue(":lid", lotId);
+        mq.bindValue(":cost", unitCost);
+        mq.bindValue(":mid", s.movId);
+        if (!mq.exec()) {
+            m_db.setLastError("Update movement failed: " + mq.lastError().text());
+            db.rollback();
+            return false;
+        }
+
+        if (s.orderLineId > 0) {
+            QSqlQuery olq(db);
+            olq.prepare("UPDATE order_lines SET line_cogs = COALESCE(line_cogs, 0) + :cogs "
+                        "WHERE order_line_id = :olid");
+            olq.bindValue(":cogs", addedCogs);
+            olq.bindValue(":olid", s.orderLineId);
+            if (!olq.exec()) {
+                m_db.setLastError("Update line_cogs failed: " + olq.lastError().text());
+                db.rollback();
+                return false;
+            }
+        }
+
+        rem -= cover;
+        covered += cover;
+    }
+
+    // 6. Save remaining qty on the lot and bump SKU on_hand_qty
+    {
+        QSqlQuery uq(db);
+        uq.prepare("UPDATE inventory_lots SET qty_remaining = :rem WHERE lot_id = :lid");
+        uq.bindValue(":rem", rem);
+        uq.bindValue(":lid", lotId);
+        if (!uq.exec()) {
+            m_db.setLastError("Update lot remaining failed: " + uq.lastError().text());
+            db.rollback();
+            return false;
+        }
+    }
+    {
+        QSqlQuery sq(db);
+        sq.prepare("UPDATE internal_skus SET on_hand_qty = on_hand_qty + :q WHERE sku_id = :sid");
+        sq.bindValue(":q", qtyBought);
+        sq.bindValue(":sid", skuId);
+        if (!sq.exec()) {
+            m_db.setLastError("Update SKU qty failed: " + sq.lastError().text());
+            db.rollback();
+            return false;
+        }
+    }
+
+    if (!db.commit()) {
+        m_db.setLastError("Commit failed: " + db.lastError().text());
+        db.rollback();
+        return false;
+    }
+    if (coveredSalesOut) *coveredSalesOut = covered;
+    return true;
+}
+

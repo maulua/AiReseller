@@ -1,0 +1,79 @@
+{
+	"configurations" : 
+	[
+		{
+			"directories" : 
+			[
+				{
+					"build" : ".",
+					"hasInstallRule" : true,
+					"jsonFile" : "directory-.-Debug-aee06995d53c5b66648f.json",
+					"minimumCMakeVersion" : 
+					{
+						"string" : "3.16"
+					},
+					"projectIndex" : 0,
+					"source" : ".",
+					"targetIndexes" : 
+					[
+						0,
+						1,
+						2
+					]
+				}
+			],
+			"name" : "Debug",
+			"projects" : 
+			[
+				{
+					"directoryIndexes" : 
+					[
+						0
+					],
+					"name" : "AiReseller",
+					"targetIndexes" : 
+					[
+						0,
+						1,
+						2
+					]
+				}
+			],
+			"targets" : 
+			[
+				{
+					"directoryIndex" : 0,
+					"id" : "AiReseller::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-AiReseller-Debug-12d1a85661f6d8893d78.json",
+					"name" : "AiReseller",
+					"projectIndex" : 0
+				},
+				{
+					"directoryIndex" : 0,
+					"id" : "AiReseller_autogen::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-AiReseller_autogen-Debug-76862902a31966fb4909.json",
+					"name" : "AiReseller_autogen",
+					"projectIndex" : 0
+				},
+				{
+					"directoryIndex" : 0,
+					"id" : "AiReseller_autogen_timestamp_deps::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-AiReseller_autogen_timestamp_deps-Debug-75a83144a8c027585ef1.json",
+					"name" : "AiReseller_autogen_timestamp_deps",
+					"projectIndex" : 0
+				}
+			]
+		}
+	],
+	"kind" : "codemodel",
+	"paths" : 
+	{
+		"build" : "D:/My_Work/git/AiReseller/build/Desktop_Qt_6_12_0_MSVC2022_64bit_Debug",
+		"source" : "D:/My_Work/git/AiReseller"
+	},
+	"version" : 
+	{
+		"major" : 2,
+		"minor" : 7
+	}
+}

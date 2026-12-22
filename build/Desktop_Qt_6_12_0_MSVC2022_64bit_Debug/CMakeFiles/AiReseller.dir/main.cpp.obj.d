@@ -400,6 +400,11 @@ C:/Qt/6.12.0/msvc2022_64/include/QtSql/qtsqlexports.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/qcompilerdetection.h
 C:/Qt/6.12.0/msvc2022_64/include/QtSql/qsqldatabase.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/qmetaobject.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/QSortFilterProxyModel
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qsortfilterproxymodel.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qabstractproxymodel.h
+C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/QTableWidget
+C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qtablewidget.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/QPoint
 D:/My_Work/git/AiReseller/db/databasemanager.h
 C:/Qt/6.12.0/msvc2022_64/include/QtSql/QSqlDatabase
@@ -409,9 +414,12 @@ C:/Qt/6.12.0/msvc2022_64/include/QtSql/QSqlQueryModel
 C:/Qt/6.12.0/msvc2022_64/include/QtSql/QSqlError
 C:/Qt/6.12.0/msvc2022_64/include/QtSql/qsqlerror.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/QString
+C:/Qt/6.12.0/msvc2022_64/include/QtSql/QSqlRecord
+C:/Qt/6.12.0/msvc2022_64/include/QtSql/qsqlrecord.h
 D:/My_Work/git/AiReseller/db/inventoryrepo.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/QPair
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/QList
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/QDateTime
 D:/My_Work/git/AiReseller/db/financerepo.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/QDate
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/QDateTime

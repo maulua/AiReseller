@@ -1,8 +1,7 @@
 D:/My_Work/git/AiReseller/ui/uihelpers.h
-C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/QTableView
-C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qtableview.h
-C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qtwidgetsglobal.h
-C:/Qt/6.12.0/msvc2022_64/include/QtGui/qtguiglobal.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/QAbstractItemModel
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qabstractitemmodel.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qcompare.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/qglobal.h
 C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.44.35207/include/type_traits
 C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.44.35207/include/yvals_core.h
@@ -168,20 +167,6 @@ C:/Qt/6.12.0/msvc2022_64/include/QtCore/qtresource.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/qttranslation.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/qversiontagging.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/qcompilerdetection.h
-C:/Qt/6.12.0/msvc2022_64/include/QtGui/qtgui-config.h
-C:/Qt/6.12.0/msvc2022_64/include/QtGui/qtguiexports.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qcompilerdetection.h
-C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qtwidgets-config.h
-C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qtwidgetsexports.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qcompilerdetection.h
-C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qabstractitemview.h
-C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qabstractscrollarea.h
-C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qframe.h
-C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qwidget.h
-C:/Qt/6.12.0/msvc2022_64/include/QtGui/qwindowdefs.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qobjectdefs.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qnamespace.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qcompare.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/qstdlibdetection.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/qcomparehelpers.h
 C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.44.35207/include/functional
@@ -196,27 +181,30 @@ C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.44.3520
 C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.44.35207/include/__msvc_sanitizer_annotate_container.hpp
 C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.44.35207/include/xbit_ops.h
 C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.44.35207/include/xnode_handle.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qtmetamacros.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qobjectdefs_impl.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qfunctionaltools_impl.h
-C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.44.35207/include/memory
-C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.44.35207/include/iosfwd
-C:/Qt/6.12.0/msvc2022_64/include/QtGui/qwindowdefs_win.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qobject.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qstring.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qchar.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qbytearray.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qrefcount.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qarraydata.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qpair.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qarraydatapointer.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qarraydataops.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qhash.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qalgorithms.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/q20bit.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qsimd.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/q20functional.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/qcontainertools_impl.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/qxptype_traits.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/qcompilerdetection.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/q23type_traits.h
 C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.44.35207/include/iterator
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/q20functional.h
+C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.44.35207/include/iosfwd
+C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.44.35207/include/memory
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qhashfunctions.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qstring.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qchar.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qbytearray.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qrefcount.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qnamespace.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qtmetamacros.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qarraydata.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qpair.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qarraydatapointer.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qarraydataops.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qcontainertools_impl.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/q20memory.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/q17memory.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/qcontainertools_impl.h
@@ -248,13 +236,12 @@ C:/Qt/6.12.0/msvc2022_64/include/QtCore/qstringfwd.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/qstring.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/qstringbuilder.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/qstring.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qlist.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qhashfunctions.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/qstringfwd.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/qbitarray.h
 C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.44.35207/include/numeric
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/qiterator.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/qcontainertools_impl.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qlist.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/qcontainertools_impl.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/qscopeguard.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/qcompilerdetection.h
@@ -262,11 +249,12 @@ C:/Qt/6.12.0/msvc2022_64/include/QtCore/qbytearraylist.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/qlist.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/qstringlist.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/qlist.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qalgorithms.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/q20bit.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qsimd.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/qcontainertools_impl.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/qstringmatcher.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qobject.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qobjectdefs.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qobjectdefs_impl.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qfunctionaltools_impl.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/qscopedpointer.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/qmetatype.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/qdatastream.h
@@ -294,10 +282,41 @@ C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.44.3520
 C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.44.35207/include/xcall_once.h
 C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.44.35207/include/xerrc.h
 C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.44.35207/include/xfilesystem_abi.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qmargins.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qcheckedint_impl.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qvariant.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qdebug.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qtextstream.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qcontiguouscache.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qsharedpointer.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qshareddata.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qsharedpointer_impl.h
+C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.44.35207/include/set
+C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.44.35207/include/unordered_set
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qmap.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qshareddata_impl.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qset.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qcontainertools_impl.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qvarlengtharray.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qalloc.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qcontainertools_impl.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/q23utility.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/q20utility.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qstringlist.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qbytearraylist.h
+C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/QComboBox
+C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qcombobox.h
+C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qtwidgetsglobal.h
+C:/Qt/6.12.0/msvc2022_64/include/QtGui/qtguiglobal.h
+C:/Qt/6.12.0/msvc2022_64/include/QtGui/qtgui-config.h
+C:/Qt/6.12.0/msvc2022_64/include/QtGui/qtguiexports.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qcompilerdetection.h
+C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qtwidgets-config.h
+C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qtwidgetsexports.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qcompilerdetection.h
+C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qwidget.h
+C:/Qt/6.12.0/msvc2022_64/include/QtGui/qwindowdefs.h
+C:/Qt/6.12.0/msvc2022_64/include/QtGui/qwindowdefs_win.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qmargins.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qcheckedint_impl.h
 C:/Qt/6.12.0/msvc2022_64/include/QtGui/qaction.h
 C:/Qt/6.12.0/msvc2022_64/include/QtGui/qkeysequence.h
 C:/Qt/6.12.0/msvc2022_64/include/QtGui/qicon.h
@@ -312,7 +331,6 @@ C:/Qt/6.12.0/msvc2022_64/include/QtCore/qprocessordetection.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/qstringlist.h
 C:/Qt/6.12.0/msvc2022_64/include/QtGui/qrgba64.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/qprocessordetection.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qshareddata.h
 C:/Qt/6.12.0/msvc2022_64/include/QtGui/qimage.h
 C:/Qt/6.12.0/msvc2022_64/include/QtGui/qpixelformat.h
 C:/Qt/6.12.0/msvc2022_64/include/QtGui/qtransform.h
@@ -324,25 +342,6 @@ C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.44.3520
 C:/Program Files (x86)/Windows Kits/10/include/10.0.26100.0/ucrt/assert.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/q20iterator.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/qline.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qvariant.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qdebug.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qtextstream.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qcontiguouscache.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qsharedpointer.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qsharedpointer_impl.h
-C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.44.35207/include/set
-C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.44.35207/include/unordered_set
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qmap.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qshareddata_impl.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qset.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qhash.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qcontainertools_impl.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qcontainertools_impl.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qvarlengtharray.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qalloc.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qcontainertools_impl.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qstringlist.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qbytearraylist.h
 C:/Qt/6.12.0/msvc2022_64/include/QtGui/qpalette.h
 C:/Qt/6.12.0/msvc2022_64/include/QtGui/qbrush.h
 C:/Qt/6.12.0/msvc2022_64/include/QtGui/qfont.h
@@ -353,8 +352,6 @@ C:/Qt/6.12.0/msvc2022_64/include/QtGui/qfontvariableaxis.h
 C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qsizepolicy.h
 C:/Qt/6.12.0/msvc2022_64/include/QtGui/qcursor.h
 C:/Qt/6.12.0/msvc2022_64/include/QtGui/qbitmap.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qabstractitemmodel.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qitemselectionmodel.h
 C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qabstractitemdelegate.h
 C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qstyleoption.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/qlocale.h
@@ -367,16 +364,10 @@ C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qstyle.h
 C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qtabbar.h
 C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qtabwidget.h
 C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qrubberband.h
-C:/Qt/6.12.0/msvc2022_64/include/QtSql/QSqlQueryModel
-C:/Qt/6.12.0/msvc2022_64/include/QtSql/qsqlquerymodel.h
-C:/Qt/6.12.0/msvc2022_64/include/QtSql/qtsqlglobal.h
-C:/Qt/6.12.0/msvc2022_64/include/QtSql/qtsql-config.h
-C:/Qt/6.12.0/msvc2022_64/include/QtSql/qtsqlexports.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qcompilerdetection.h
-C:/Qt/6.12.0/msvc2022_64/include/QtSql/qsqldatabase.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qmetaobject.h
-C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/QGroupBox
-C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qgroupbox.h
+C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qframe.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/QDate
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qdatetime.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qcalendar.h
 C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/QLabel
 C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qlabel.h
 C:/Qt/6.12.0/msvc2022_64/include/QtGui/qpicture.h
@@ -384,59 +375,70 @@ C:/Qt/6.12.0/msvc2022_64/include/QtCore/qiodevice.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/qstringlist.h
 C:/Qt/6.12.0/msvc2022_64/include/QtGui/qtextdocument.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/qurl.h
-C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/QComboBox
-C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qcombobox.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/QDate
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qdatetime.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qcalendar.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/QList
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/QPair
-D:/My_Work/git/AiReseller/db/inventoryrepo.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/QString
+C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/QTableView
+C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qtableview.h
+C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qabstractitemview.h
+C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qabstractscrollarea.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qitemselectionmodel.h
+C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/QWidget
 D:/My_Work/git/AiReseller/db/databasemanager.h
 C:/Qt/6.12.0/msvc2022_64/include/QtSql/QSqlDatabase
+C:/Qt/6.12.0/msvc2022_64/include/QtSql/qsqldatabase.h
+C:/Qt/6.12.0/msvc2022_64/include/QtSql/qtsqlglobal.h
+C:/Qt/6.12.0/msvc2022_64/include/QtSql/qtsql-config.h
+C:/Qt/6.12.0/msvc2022_64/include/QtSql/qtsqlexports.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qcompilerdetection.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qmetaobject.h
 C:/Qt/6.12.0/msvc2022_64/include/QtSql/QSqlQuery
 C:/Qt/6.12.0/msvc2022_64/include/QtSql/qsqlquery.h
 C:/Qt/6.12.0/msvc2022_64/include/QtSql/QSqlQueryModel
+C:/Qt/6.12.0/msvc2022_64/include/QtSql/qsqlquerymodel.h
 C:/Qt/6.12.0/msvc2022_64/include/QtSql/QSqlError
 C:/Qt/6.12.0/msvc2022_64/include/QtSql/qsqlerror.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/QString
+C:/Qt/6.12.0/msvc2022_64/include/QtSql/QSqlRecord
+C:/Qt/6.12.0/msvc2022_64/include/QtSql/qsqlrecord.h
+D:/My_Work/git/AiReseller/db/inventoryrepo.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/QPair
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/QList
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/QDateTime
 D:/My_Work/git/AiReseller/db/financerepo.h
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/QDate
 C:/Qt/6.12.0/msvc2022_64/include/QtCore/QDateTime
-C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/QVBoxLayout
-C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qboxlayout.h
-C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qlayout.h
-C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qlayoutitem.h
-C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qboxlayout.h
-C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qgridlayout.h
-C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qlayout.h
-C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/QFormLayout
-C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qformlayout.h
-C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/QLayout
-C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/QHeaderView
-C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qheaderview.h
-C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/QAbstractItemView
-C:/Qt/6.12.0/msvc2022_64/include/QtGui/QStandardItemModel
-C:/Qt/6.12.0/msvc2022_64/include/QtGui/qstandarditemmodel.h
 C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/QCompleter
 C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qcompleter.h
+C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/QDateEdit
+C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qdatetimeedit.h
+C:/Qt/6.12.0/msvc2022_64/include/QtCore/qtimezone.h
 C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/QDialog
 C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qdialog.h
 C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/QDialogButtonBox
 C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qdialogbuttonbox.h
-C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/QSpinBox
-C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qspinbox.h
 C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/QDoubleSpinBox
+C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qspinbox.h
+C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/QFormLayout
+C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qformlayout.h
+C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/QLayout
+C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qlayout.h
+C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qlayoutitem.h
+C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qboxlayout.h
+C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qlayout.h
+C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qgridlayout.h
+C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/QFrame
+C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/QHeaderView
+C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qheaderview.h
 C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/QLineEdit
 C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qlineedit.h
 C:/Qt/6.12.0/msvc2022_64/include/QtGui/qtextcursor.h
 C:/Qt/6.12.0/msvc2022_64/include/QtGui/qtextformat.h
 C:/Qt/6.12.0/msvc2022_64/include/QtGui/qpen.h
 C:/Qt/6.12.0/msvc2022_64/include/QtGui/qtextoption.h
-C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/QDateEdit
-C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qdatetimeedit.h
-C:/Qt/6.12.0/msvc2022_64/include/QtCore/qtimezone.h
 C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/QMessageBox
 C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/qmessagebox.h
+C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/QSpinBox
+C:/Qt/6.12.0/msvc2022_64/include/QtSql/QSqlError
+C:/Qt/6.12.0/msvc2022_64/include/QtSql/QSqlQuery
+C:/Qt/6.12.0/msvc2022_64/include/QtWidgets/QVBoxLayout

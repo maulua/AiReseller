@@ -39,6 +39,12 @@ public:
     AmazonImportResult importAmazonUnifiedCsv(const QString &filePath,
                                               bool autoCreateMissingSkus = true);
     int importOrdersCsv(const QString &filePath, int &failedCount, QString &errorLog);
+    bool deleteOrderAndRevert(qint64 orderId);
+    bool importAmazonSettlementTsv(const QString &filePath,
+                                   int *insertedOut = nullptr,
+                                   int *skippedOut = nullptr,
+                                   double *expectedPayoutOut = nullptr,
+                                   double *importedNetOut = nullptr);
 
 private:
     static QStringList parseCsvLine(const QString &line);

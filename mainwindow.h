@@ -10,6 +10,8 @@
 #include <QDateEdit>
 #include <QTableView>
 #include <QSqlQueryModel>
+#include <QSortFilterProxyModel>
+#include <QTableWidget>
 #include <QPoint>
 #include "db/databasemanager.h"
 #include "db/inventoryrepo.h"
@@ -41,6 +43,11 @@ private slots:
     void onImportOrdersCsv();
     void onAddTransaction();
     void onAddExpense();
+    void onImportSettlement();
+    void onImportVeeqoShipping();
+    void onRecostUncostedSales();
+
+
 
 private:
     QWidget* buildDashboardTab();
@@ -49,6 +56,9 @@ private:
     QWidget* buildOrdersTab();
     QWidget* buildEntriesTab();
     QWidget* buildProfitLossTab();
+    void onImportWalmartCsv();
+    void onImportEbayCsv();
+
 
     DatabaseManager m_db;
     InventoryRepo m_inv;
@@ -94,6 +104,19 @@ private:
     QComboBox *m_expCategory = nullptr;
     QLineEdit *m_expVendor = nullptr, *m_expSchedC = nullptr, *m_expReceipt = nullptr, *m_expNotes = nullptr;
     QDoubleSpinBox *m_expAmount = nullptr;
+    QComboBox *m_txnSku = nullptr;
+    QSpinBox *m_txnQty = nullptr;
+
+    QSortFilterProxyModel *m_skuProxy = nullptr;
+    QSortFilterProxyModel *m_lotsProxy = nullptr;
+    QSortFilterProxyModel *m_txnProxy = nullptr;
+    QDateEdit *m_plFromDate = nullptr;
+    QDateEdit *m_plToDate = nullptr;
+    QLineEdit *m_plSkuFilter = nullptr;
+    QComboBox *m_plGroupBy = nullptr;
+    QSqlQueryModel *m_plDetailModel = nullptr;
+    QTableView *m_plTable = nullptr;
+
 };
 
 #endif
