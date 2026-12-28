@@ -1,0 +1,451 @@
+
+  function openAddQtyForLot(lotId) {
+    const lot = lotsCache.find(l => l.lotId === lotId);
+    if (!lot) return;
+    qlEditingLot = null;
+    qlCurrentSku = {
+      skuId: lot.skuId,
+      skuCode: lot.skuCode,
+      title: lot.skuTitle,
+      lastCost: lot.unitCost,
+      lotCount: 1,
+      latestLotId: lot.lotId,
+      latestLotDate: lot.receivedAt,
+      latestLotCost: lot.unitCost,
+      latestLotQtyReceived: lot.qtyReceived,
+      latestLotQtyRemaining: lot.qtyRemaining,
+      latestLotSourceRef: lot.sourceRef,
+      latestLotItemDesc: lot.itemDescription
+    };
+    document.getElementById('qlSkuId').value = lot.skuId;
+    document.getElementById('qlSkuCode').value = lot.skuCode;
+    document.getElementById('qlQty').value = 1;
+    document.getElementById('qlDate').value = todayIso();
+    document.getElementById('qlModeToggle').style.display = 'none';
+    document.getElementById('qlLockedBanner').style.display = 'none';
+    setQuickLotMode('addLatest');
+    openModal('quickLotModal');
+  }
+  function openEditLotModal(lotId) {
+    const lot = lotsCache.find(l => l.lotId === lotId);
+    if (!lot) return;
+    qlEditingLot = lot;
+    qlCurrentSku = null;
+    document.getElementById('qlMode').value = 'edit';
+    document.getElementById('qlLotId').value = lot.lotId;
+    document.getElementById('qlSkuId').value = lot.skuId;
+    document.getElementById('qlSkuCode').value = lot.skuCode;
+    document.getElementById('qlQty').value = lot.qtyReceived;
+    document.getElementById('qlQtyRem').value = lot.qtyRemaining;
+    document.getElementById('qlUnitCost').value = Number(lot.unitCost).toFixed(4);
+    document.getElementById('qlDate').value = (lot.receivedAt || '').toString().slice(0, 10);
+    document.getElementById('qlSourceRef').value = lot.sourceRef || '';
+    document.getElementById('qlItemDesc').value = lot.itemDescription || '';
+    document.getElementById('qlModeToggle').style.display = 'none';
+    document.getElementById('qlLockedBanner').style.display = 'none';
+    document.getElementById('qlLatestLotCard').style.display = 'none';
+    document.getElementById('qlRemainWrap').style.display = 'flex';
+    document.getElementById('quickLotTitle').textContent = `Edit Lot #${lot.lotId} (${lot.skuCode})`;
+    document.getElementById('qlQtyLabel').textContent = 'Qty Received';
+    const sb = document.getElementById('qlSubmitBtn');
+    sb.textContent = 'Save Changes'; sb.className = 'btn btn-primary';
+    openModal('quickLotModal');
+  }
+  function onQuickLotSkuPick() {
+    const code = document.getElementById('qlSkuCode').value.trim();
+    const match = skuCache.find(s => s.skuCode.toLowerCase() === code.toLowerCase());
+    if (match) {
+      document.getElementById('qlSkuId').value = match.skuId;
+      if (!document.getElementById('qlItemDesc').value)
+        document.getElementById('qlItemDesc').value = match.title || '';
+      if (Number(document.getElementById('qlUnitCost').value || 0) === 0)
+        document.getElementById('qlUnitCost').value = Number(match.lastCost || 0).toFixed(4);
+    }
+  }
+  function onQuickLotQtyChange() {
+    if (document.getElementById('qlMode').value === 'new') {
+      document.getElementById('qlQtyRem').value = document.getElementById('qlQty').value;
+    }
+  }
+  function setQuickLotMode(mode, lockedNew = false) {
+    document.getElementById('qlMode').value = mode;
+    const addBtn = document.getElementById('qlModeAddBtn');
+    const newBtn = document.getElementById('qlModeNewBtn');
+    const card = document.getElementById('qlLatestLotCard');
+    const remWrap = document.getElementById('qlRemainWrap');
+    const submitBtn = document.getElementById('qlSubmitBtn');
+    const qtyLabel = document.getElementById('qlQtyLabel');
+    const titleEl = document.getElementById('quickLotTitle');
+    addBtn.className = ''; newBtn.className = '';
+    if (mode === 'addLatest' && qlCurrentSku && qlCurrentSku.latestLotId != null) {
+      addBtn.classList.add('active-yellow');
+      card.style.display = 'block';
+      remWrap.style.display = 'none';
+      document.getElementById('qlLotId').value = qlCurrentSku.latestLotId;
+      document.getElementById('qlLatestLotId').textContent = qlCurrentSku.latestLotId;
+      document.getElementById('qlLatestLotDate').textContent = (qlCurrentSku.latestLotDate || '').toString().slice(0, 10) || '—';
+      document.getElementById('qlLatestLotCost').textContent = money(qlCurrentSku.latestLotCost);
+      document.getElementById('qlLatestLotQty').textContent = `${qlCurrentSku.latestLotQtyReceived ?? 0} / ${qlCurrentSku.latestLotQtyRemaining ?? 0}`;
+      document.getElementById('qlLatestLotRef').textContent = qlCurrentSku.latestLotSourceRef || '—';
+      document.getElementById('qlUnitCost').value = Number(qlCurrentSku.latestLotCost ?? qlCurrentSku.lastCost ?? 0).toFixed(4);
+      document.getElementById('qlSourceRef').value = qlCurrentSku.latestLotSourceRef || '';
+      document.getElementById('qlItemDesc').value = qlCurrentSku.latestLotItemDesc || qlCurrentSku.title || '';
+      titleEl.textContent = `Add Qty to Latest Lot — ${qlCurrentSku.skuCode}`;
+      qtyLabel.textContent = 'Qty to Add';
+      submitBtn.textContent = `Add to Lot #${qlCurrentSku.latestLotId}`;
+      submitBtn.className = 'btn btn-neg-yellow';
+    } else {
+      newBtn.classList.add(lockedNew ? 'active-red' : 'active-blue');
+      card.style.display = 'none';
+      remWrap.style.display = 'flex';
+      document.getElementById('qlLotId').value = '';
+      if (qlCurrentSku) {
+        document.getElementById('qlUnitCost').value = Number(qlCurrentSku.lastCost || 0).toFixed(4);
+        document.getElementById('qlSourceRef').value = (Number(qlCurrentSku.lotCount || 0) === 0 && Number(qlCurrentSku.onHand || 0) < 0)
+          ? 'Initial inbound (cover neg)' : '';
+        document.getElementById('qlItemDesc').value = qlCurrentSku.title || '';
+        titleEl.textContent = lockedNew
+          ? `Create Initial Inbound Lot — ${qlCurrentSku.skuCode}`
+          : `Create New Batch / Lot — ${qlCurrentSku.skuCode}`;
+      } else {
+        document.getElementById('qlUnitCost').value = '0.0000';
+        document.getElementById('qlSourceRef').value = '';
+        document.getElementById('qlItemDesc').value = '';
+        titleEl.textContent = 'Receive New Stock Lot';
+      }
+      qtyLabel.textContent = 'Qty Received';
+      submitBtn.textContent = lockedNew ? 'Create Inbound Lot' : 'Create New Lot';
+      submitBtn.className = lockedNew ? 'btn btn-neg-red' : 'btn btn-primary';
+    }
+  }
+  async function submitQuickLot(ev) {
+    ev.preventDefault();
+    const mode = document.getElementById('qlMode').value;
+    const qty = parseInt(document.getElementById('qlQty').value, 10);
+    const qtyRem = parseInt(document.getElementById('qlQtyRem').value || qty, 10);
+    const unitCost = parseFloat(document.getElementById('qlUnitCost').value);
+    const receivedAt = document.getElementById('qlDate').value + 'T00:00:00';
+    const sourceRef = document.getElementById('qlSourceRef').value.trim();
+    const itemDescription = document.getElementById('qlItemDesc').value.trim();
+    let res;
+    if (mode === 'addLatest') {
+      const lotId = document.getElementById('qlLotId').value;
+      res = await fetch(`/api/lots/${lotId}/add-qty`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ addQty: qty, unitCost, receivedAt, sourceRef, itemDescription })
+      });
+    } else if (mode === 'edit') {
+      const lotId = document.getElementById('qlLotId').value;
+      res = await fetch(`/api/lots/${lotId}`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ qtyReceived: qty, qtyRemaining: qtyRem, unitCost, receivedAt, sourceRef, itemDescription })
+      });
+    } else {
+      const skuIdVal = document.getElementById('qlSkuId').value;
+      const skuCode = document.getElementById('qlSkuCode').value.trim();
+      res = await fetch('/api/lots', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ skuId: skuIdVal ? Number(skuIdVal) : null, skuCode, qtyReceived: qty, qtyRemaining: qtyRem, unitCost, receivedAt, sourceRef, itemDescription })
+      });
+    }
+    if (!res.ok) { const j = await res.json().catch(() => ({})); showToast(j.error || 'Lot save failed', true); return; }
+    showToast(mode === 'edit' ? 'Lot updated & movement synced' : (mode === 'addLatest' ? `Added +${qty} to lot` : `Created new lot (+${qty})`));
+    closeModal('quickLotModal');
+    loadSkus();
+    if (document.getElementById('lotsTab').classList.contains('active')) loadLots();
+  }
+  // ==================== PHOTO / SKU / MAP / MERGE ====================
+  function triggerPhotoUpload(skuId) {
+    photoUploadSkuId = skuId;
+    document.getElementById('photoUploadInput').value = '';
+    document.getElementById('photoUploadInput').click();
+  }
+  async function handlePhotoFileChange(ev) {
+    const file = ev.target.files[0];
+    if (!file || !photoUploadSkuId) return;
+    const fd = new FormData(); fd.append('photo', file);
+    const res = await fetch(`/api/skus/${photoUploadSkuId}/photo`, { method: 'POST', body: fd });
+    if (!res.ok) { showToast('Photo upload failed', true); return; }
+    showToast('Photo uploaded & synced to mapped SKUs'); loadSkus();
+  }
+  function openSkuModal(sku = null) {
+    document.getElementById('skuModalTitle').textContent = sku ? `Edit SKU — ${sku.skuCode}` : 'Add SKU';
+    document.getElementById('smSkuId').value = sku ? sku.skuId : '';
+    document.getElementById('smSkuCode').value = sku ? sku.skuCode : '';
+    document.getElementById('smTitle').value = sku ? (sku.title || '') : '';
+    openModal('skuModal');
+  }
+  async function submitSku(ev) {
+    ev.preventDefault();
+    const id = document.getElementById('smSkuId').value;
+    const res = await fetch(id ? `/api/skus/${id}` : '/api/skus', {
+      method: id ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ skuCode: document.getElementById('smSkuCode').value.trim(), title: document.getElementById('smTitle').value.trim() })
+    });
+    if (!res.ok) { const j = await res.json().catch(() => ({})); showToast(j.error || 'Save failed', true); return; }
+    showToast(id ? 'SKU updated' : 'SKU created'); closeModal('skuModal'); loadSkus();
+  }
+  async function loadMappings() {
+    const res = await fetch('/api/mappings');
+    if (!res.ok) return;
+    const rows = await res.json();
+    document.getElementById('mapBody').innerHTML = rows.map(m => `
+      <tr>
+        <td><span class="pill">${esc(m.platform)}</span></td>
+        <td><strong>${esc(m.platformSku)}</strong></td>
+        <td class="muted">${esc(m.listingTitle)}</td>
+        <td><strong>${esc(m.skuCode)}</strong></td>
+        <td>${esc(m.skuTitle)}</td>
+        <td class="num">${m.componentQty}</td>
+        <td><button class="btn btn-sm btn-danger" onclick="deleteMapping(${m.listingId}, ${m.skuId})">Unmap</button></td>
+      </tr>
+    `).join('') || `<tr><td colspan="7" class="muted" style="text-align:center;padding:20px;">No mappings yet</td></tr>`;
+  }
+  async function submitMapping(ev) {
+    ev.preventDefault();
+    const res = await fetch('/api/mappings', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        platform: document.getElementById('mapPlatform').value,
+        platformSku: document.getElementById('mapPlatformSku').value.trim(),
+        listingTitle: document.getElementById('mapTitle').value.trim(),
+        skuId: Number(document.getElementById('mapSkuId').value)
+      })
+    });
+    if (!res.ok) { const j = await res.json().catch(() => ({})); showToast(j.error || 'Mapping failed', true); return; }
+    showToast('Listing mapped & photo synced'); loadMappings(); loadSkus();
+  }
+  async function deleteMapping(lid, sid) {
+    await fetch(`/api/mappings/${lid}/${sid}`, { method: 'DELETE' });
+    loadMappings();
+  }
+  async function submitMerge(ev) {
+    ev.preventDefault();
+    const res = await fetch('/api/skus/merge', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sourceSkuId: Number(document.getElementById('mergeSourceId').value), targetSkuId: Number(document.getElementById('mergeTargetId').value) })
+    });
+    if (!res.ok) { const j = await res.json().catch(() => ({})); showToast(j.error || 'Merge failed', true); return; }
+    showToast('SKUs merged'); loadMappings(); loadSkus();
+  }
+  // ==================== TRANSACTIONS (with inline 409 dup prompt) ====================
+  function openTxnModal(row = null) {
+    document.getElementById('txnDupBanner').style.display = 'none';
+    document.getElementById('txnModalTitle').textContent = row ? 'Edit Transaction' : 'Add Transaction';
+    document.getElementById('tmId').value = row ? row.id : '';
+    document.getElementById('tmDate').value = row ? row.date : todayIso();
+    document.getElementById('tmPlatform').value = row ? row.platform : 'AMAZON';
+    document.getElementById('tmType').value = row ? row.type : 'SALE';
+    document.getElementById('tmOrderId').value = row ? (row.orderId || row.receiptRef || '') : '';
+    document.getElementById('tmSku').value = row ? (row.skuCode || '') : '';
+    document.getElementById('tmQty').value = row ? (row.qty || 0) : 1;
+    document.getElementById('tmAmount').value = row ? row.amount : '';
+    document.getElementById('tmSales').value = row ? (row.productSales || 0) : 0;
+    document.getElementById('tmFees').value = row ? (row.sellingFees || 0) : 0;
+    document.getElementById('tmDesc').value = row ? (row.description || '') : '';
+    openModal('txnModal');
+  }
+  async function submitTxn(ev, allowDuplicate) {
+    if (ev) ev.preventDefault();
+    const id = document.getElementById('tmId').value;
+    const body = {
+      postedAt: document.getElementById('tmDate').value + 'T00:00:00',
+      platform: document.getElementById('tmPlatform').value,
+      txnType: document.getElementById('tmType').value,
+      externalOrderId: document.getElementById('tmOrderId').value.trim(),
+      platformSku: document.getElementById('tmSku').value.trim(),
+      quantity: parseInt(document.getElementById('tmQty').value || 0, 10),
+      amount: parseFloat(document.getElementById('tmAmount').value || 0),
+      productSales: parseFloat(document.getElementById('tmSales').value || 0),
+      sellingFees: parseFloat(document.getElementById('tmFees').value || 0),
+      description: document.getElementById('tmDesc').value.trim(),
+      allowDuplicate: !!allowDuplicate
+    };
+    const res = await fetch(id ? `/api/transactions/${id}` : '/api/transactions', {
+      method: id ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (res.status === 409) {
+      const j = await res.json().catch(() => ({}));
+      document.getElementById('txnDupMsg').textContent = j.error || 'Duplicate transaction detected.';
+      document.getElementById('txnDupBanner').style.display = 'block';
+      return;
+    }
+    if (!res.ok) { const j = await res.json().catch(() => ({})); showToast(j.error || 'Save failed', true); return; }
+    showToast(id ? 'Transaction updated' : 'Transaction added');
+    closeModal('txnModal'); loadPnl();
+  }
+  // ==================== EXPENSES (with inline 409 dup prompt) ====================
+  async function loadExpenses() {
+    const q = document.getElementById('expSearch').value.trim();
+    const res = await fetch('/api/expenses' + (q ? `?search=${encodeURIComponent(q)}` : ''));
+    if (!res.ok) return;
+    const rows = await res.json();
+    document.getElementById('expBody').innerHTML = rows.map(e => `
+      <tr>
+        <td>${esc(e.expenseDate)}</td>
+        <td>${esc(e.category)}</td>
+        <td>${esc(e.vendor)}</td>
+        <td class="muted">${esc(e.scheduleCLine)}</td>
+        <td class="muted">${esc(e.receiptRef)}</td>
+        <td class="muted">${esc(e.notes)}</td>
+        <td class="num"><strong>${money(e.amount)}</strong></td>
+        <td class="actions-cell">
+          <button class="btn btn-sm" onclick='openExpenseModal(${JSON.stringify({id:e.expenseId,date:e.expenseDate,amount:e.amount,category:e.category,vendor:e.vendor,scheduleCLine:e.scheduleCLine,receiptRef:e.receiptRef,notes:e.notes}).replace(/'/g,"&#39;")})'>Edit</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteExpense(${e.expenseId})">Del</button>
+        </td>
+      </tr>
+    `).join('') || `<tr><td colspan="8" class="muted" style="text-align:center;padding:24px;">No expenses recorded</td></tr>`;
+  }
+  function openExpenseModal(row = null) {
+    document.getElementById('expDupBanner').style.display = 'none';
+    document.getElementById('expModalTitle').textContent = row ? 'Edit Expense' : 'Add Expense';
+    document.getElementById('emId').value = row ? row.id : '';
+    document.getElementById('emDate').value = row ? row.date : todayIso();
+    document.getElementById('emAmount').value = row ? Math.abs(row.amount) : '';
+    document.getElementById('emCategory').value = row ? (row.category || '') : '';
+    document.getElementById('emVendor').value = row ? (row.vendor || '') : '';
+    document.getElementById('emLine').value = row ? (row.scheduleCLine || '') : '';
+    document.getElementById('emRef').value = row ? (row.receiptRef || row.orderId || '') : '';
+    document.getElementById('emNotes').value = row ? (row.notes || '') : '';
+    openModal('expenseModal');
+  }
+  async function submitExpense(ev, allowDuplicate) {
+    if (ev) ev.preventDefault();
+    const id = document.getElementById('emId').value;
+    const body = {
+      expenseDate: document.getElementById('emDate').value,
+      amount: parseFloat(document.getElementById('emAmount').value || 0),
+      category: document.getElementById('emCategory').value.trim(),
+      vendor: document.getElementById('emVendor').value.trim(),
+      scheduleCLine: document.getElementById('emLine').value.trim(),
+      receiptRef: document.getElementById('emRef').value.trim(),
+      notes: document.getElementById('emNotes').value.trim(),
+      allowDuplicate: !!allowDuplicate
+    };
+    const res = await fetch(id ? `/api/expenses/${id}` : '/api/expenses', {
+      method: id ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (res.status === 409) {
+      const j = await res.json().catch(() => ({}));
+      document.getElementById('expDupMsg').textContent = j.error || 'Duplicate expense detected.';
+      document.getElementById('expDupBanner').style.display = 'block';
+      return;
+    }
+    if (!res.ok) { const j = await res.json().catch(() => ({})); showToast(j.error || 'Save failed', true); return; }
+    showToast(id ? 'Expense updated' : 'Expense saved');
+    closeModal('expenseModal'); loadExpenses();
+    if (document.getElementById('pnlTab').classList.contains('active')) loadPnl();
+  }
+  async function deleteExpense(id) {
+    if (!confirm('Delete expense?')) return;
+    await fetch(`/api/expenses/${id}`, { method: 'DELETE' });
+    loadExpenses();
+    if (document.getElementById('pnlTab').classList.contains('active')) loadPnl();
+  }
+  // ==================== IMPORT MODAL (Preview -> Confirm -> Commit) ====================
+  function openImportModal() {
+    document.getElementById('impPreviewBox').style.display = 'none';
+    document.getElementById('impCommitBtn').style.display = 'none';
+    lastImportPreview = null;
+    openModal('importModal');
+  }
+  async function onImportFilesSelected(ev) {
+    const files = Array.from(ev.target.files || []);
+    if (!files.length) return;
+    const text = await files[0].text();
+    document.getElementById('impContent').value = text;
+    if (files.length > 1) showToast(`Loaded ${files[0].name} (1 of ${files.length}). Import one file at a time for preview accuracy.`);
+    runImportPreview();
+  }
+  async function runImportPreview() {
+    const content = document.getElementById('impContent').value;
+    if (!content.trim()) { showToast('Select a file or paste CSV/TSV first', true); return; }
+    const res = await fetch('/api/import/csv', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        autoCreateSkus: document.getElementById('impAutoSku').checked,
+        syncMovements: document.getElementById('impSyncMov').checked,
+        dryRun: true,
+        content
+      })
+    });
+    if (!res.ok) { const j = await res.json().catch(() => ({})); showToast(j.error || 'Preview failed', true); return; }
+    const p = await res.json();
+    lastImportPreview = p;
+    document.getElementById('impPreviewBox').style.display = 'block';
+    document.getElementById('impPreviewSummary').innerHTML = `
+      <span class="pill" style="color:var(--accent);">Detected: ${esc(p.detectedFormat)}</span>
+      <span class="pill" style="color:var(--green);">Valid: ${p.validCount}</span>
+      <span class="pill">Duplicates (skip): ${p.duplicateCount}</span>
+      <span class="pill" style="color:var(--yellow);">New SKUs: ${p.newSkuCount}</span>
+      <span class="pill">Meta skipped: ${p.skippedMetaRows}</span>
+      <span class="pill" style="color:var(--red);">Invalid: ${p.invalidCount}</span>
+    `;
+    const nsBox = document.getElementById('impNewSkusBox');
+    if (p.newSkuCount > 0) {
+      nsBox.style.display = 'block';
+      nsBox.innerHTML = `<strong>Auto-create SKUs preview:</strong> ` + p.newSkus.slice(0, 12).map(x => `<span class="pill">${esc(x.skuCode)}</span>`).join(' ') + (p.newSkuCount > 12 ? ` +${p.newSkuCount - 12} more` : '');
+    } else nsBox.style.display = 'none';
+    const invDet = document.getElementById('impInvalidDetails');
+    if (p.invalidCount > 0) {
+      invDet.style.display = 'block';
+      document.getElementById('impInvalidCountLabel').textContent = p.invalidCount;
+      document.getElementById('impInvalidBody').innerHTML = p.invalidRows.map(r => `
+        <tr><td>${r.line}</td><td style="color:var(--red);">${esc(r.reason)}</td><td class="muted">${esc(r.raw)}</td></tr>
+      `).join('');
+    } else invDet.style.display = 'none';
+    const commitBtn = document.getElementById('impCommitBtn');
+    commitBtn.style.display = p.validCount > 0 ? 'inline-block' : 'none';
+    commitBtn.textContent = p.invalidCount > 0
+      ? `Proceed & Import ${p.validCount} Valid (Skip ${p.invalidCount} Invalid)`
+      : `Import ${p.validCount} Valid Rows`;
+  }
+  async function commitImport() {
+    if (!lastImportPreview) return;
+    if (lastImportPreview.invalidCount > 0) {
+      if (!confirm(`Proceed & import ${lastImportPreview.validCount} valid rows, skipping ${lastImportPreview.invalidCount} invalid rows?`)) return;
+    }
+    const res = await fetch('/api/import/csv', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        autoCreateSkus: document.getElementById('impAutoSku').checked,
+        syncMovements: document.getElementById('impSyncMov').checked,
+        dryRun: false,
+        content: document.getElementById('impContent').value
+      })
+    });
+    if (!res.ok) { const j = await res.json().catch(() => ({})); showToast(j.error || 'Import failed', true); return; }
+    const out = await res.json();
+    showToast(`Imported ${out.insertedCount} row(s), ${out.newSkuCount} new SKU(s), ${out.duplicateCount} dup(s) skipped.`);
+    closeModal('importModal');
+    loadSkus(); loadPnl();
+  }
+  // ==================== CSV EXPORTS ====================
+  function downloadCsv(filename, headers, rows) {
+    const csvCell = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const body = [headers.map(csvCell).join(',')].concat(rows.map(r => r.map(csvCell).join(','))).join('\r\n');
+    const blob = new Blob([body], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = filename; a.click();
+    URL.revokeObjectURL(url);
+  }
+  function exportPnlCsv() {
+    downloadCsv(`aireseller_pnl_${todayIso()}.csv`,
+      ['Date','Platform','Order/Receipt','SKU','Type','Description','Qty','Amount'],
+      pnlLedgerCache.map(r => [r.date, r.platform, r.orderId || r.receiptRef, r.skuCode, r.type, r.description, r.qty, r.amount]));
+  }
+  function exportLotsCsv() {
+    downloadCsv(`aireseller_lots_${todayIso()}.csv`,
+      ['Lot #','Date Received','SKU Code','Item Description','Receipt','Unit Cost','Received Qty','Remain Qty'],
+      lotsCache.map(l => [l.lotId, (l.receivedAt || '').slice(0,10), l.skuCode, l.itemDescription, l.sourceRef, l.unitCost, l.qtyReceived, l.qtyRemaining]));
+  }
+  // Boot
+  checkHealth();
+  applyPreset('thisMonth');
+  loadSkus();
+  activateTab(resolveInitialTab(), false);
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "dgSpecHash": "LfRx3fARRko=",
+  "success": true,
+  "projectFilePath": "D:\\My_Work\\git\\AiReseller.Api\\AiReseller.Api.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\ngoth\\.nuget\\packages\\microsoft.aspnetcore.openapi\\10.0.16\\microsoft.aspnetcore.openapi.10.0.16.nupkg.sha512",
+    "C:\\Users\\ngoth\\.nuget\\packages\\microsoft.openapi\\2.13.0\\microsoft.openapi.2.13.0.nupkg.sha512",
+    "C:\\Users\\ngoth\\.nuget\\packages\\mysqlconnector\\3.0.0\\mysqlconnector.3.0.0.nupkg.sha512"
+  ],
+  "logs": []
+}
