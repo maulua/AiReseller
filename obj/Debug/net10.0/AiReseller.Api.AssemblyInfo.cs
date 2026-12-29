@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("AiReseller.Api")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+2c8ef0e9b6ed595e07f4f93cd995096dca2a81a9")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+cd3b9013eb44e05ecaabb3cabaf0210a838a1592")]
 [assembly: System.Reflection.AssemblyProductAttribute("AiReseller.Api")]
 [assembly: System.Reflection.AssemblyTitleAttribute("AiReseller.Api")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

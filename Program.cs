@@ -1919,32 +1919,166 @@ app.MapGet("/api/pnl", async (string? startDate, string? endDate, string? platfo
 
     if (hasSettlement)
     {
-        await using var smCmd = new MySqlCommand(@"
+        string sPlat = "", sId = activeSettleId!;
+        DateTime sMin = sd, sMax = ed;
+        int sCnt = 0;
+        decimal sNet = 0m, sSales = 0m, sRefunds = 0m, sRefundedSales = 0m, sRefundedExp = 0m, sExpenses = 0m, sVeeqo = 0m;
+        decimal sProdCharges = 0m, sShipCredits = 0m, sOtherCredits = 0m, sFbaFees = 0m, sAmzShipping = 0m, sAmzFees = 0m, sOtherExpenses = 0m;
+        bool foundSm = false;
+
+        await using (var smCmd = new MySqlCommand(@"
 SELECT
     UPPER(t.platform) AS s_plat,
     TRIM(t.settlement_id) AS s_id,
     MIN(DATE(t.posted_at)) AS s_min,
     MAX(DATE(t.posted_at)) AS s_max,
-    COUNT(*) AS s_cnt,
-    COALESCE(SUM(t.amount), 0) AS s_net
+    SUM(CASE WHEN t.txn_type NOT IN ('PAYOUT','TRANSFER','DISBURSEMENT') THEN 1 ELSE 0 END) AS s_cnt,
+    COALESCE(SUM(CASE WHEN t.txn_type NOT IN ('PAYOUT','TRANSFER','DISBURSEMENT') THEN t.amount ELSE 0 END), 0) AS s_net,
+    COALESCE(SUM(CASE WHEN t.txn_type = 'SALE' THEN COALESCE(t.product_sales, 0) + COALESCE(t.shipping_credits, 0)
+                      WHEN t.txn_type IN ('SAFET_CLAIM','SAFE_T_CLAIM') AND t.amount > 0 THEN t.amount
+                      ELSE 0 END), 0) AS s_sales,
+    COALESCE(SUM(CASE WHEN t.txn_type IN ('REFUND','RETURN') THEN t.amount ELSE 0 END), 0) AS s_refunds,
+    COALESCE(SUM(CASE WHEN t.txn_type IN ('REFUND','RETURN') THEN COALESCE(t.product_sales, 0) + COALESCE(t.shipping_credits, 0) ELSE 0 END), 0) AS s_ref_sales,
+    COALESCE(SUM(CASE WHEN t.txn_type IN ('REFUND','RETURN') THEN COALESCE(t.selling_fees, 0) + COALESCE(t.fba_fees, 0) + COALESCE(t.other_fees, 0) ELSE 0 END), 0) AS s_ref_exp,
+    COALESCE(SUM(CASE WHEN t.txn_type = 'SALE' THEN COALESCE(t.selling_fees, 0) + COALESCE(t.fba_fees, 0) + COALESCE(t.other_fees, 0)
+                      WHEN t.txn_type IN ('FBA_FEE','REFERRAL_FEE','OTHER_FEE','PACKING_FEE','SHIPPING_LABEL') THEN t.amount
+                      WHEN t.txn_type IN ('SAFET_CLAIM','SAFE_T_CLAIM') AND t.amount < 0 THEN t.amount
+                      ELSE 0 END), 0) AS s_expenses,
+    COALESCE(SUM(CASE WHEN t.txn_type = 'SALE' THEN COALESCE(t.product_sales, 0) ELSE 0 END), 0) AS s_prod_charges,
+    COALESCE(SUM(CASE WHEN t.txn_type = 'SALE' THEN COALESCE(t.shipping_credits, 0) ELSE 0 END), 0) AS s_ship_credits,
+    COALESCE(SUM(CASE WHEN t.txn_type IN ('SAFET_CLAIM','SAFE_T_CLAIM','ADJUSTMENT') AND t.amount > 0 THEN t.amount
+                      WHEN t.txn_type = 'SHIPPING_LABEL' AND t.amount > 0 THEN t.amount
+                      ELSE 0 END), 0) AS s_other_credits,
+    COALESCE(SUM(CASE WHEN t.txn_type = 'SALE' THEN COALESCE(t.fba_fees, 0)
+                      WHEN t.txn_type = 'FBA_FEE' THEN t.amount
+                      ELSE 0 END), 0) AS s_fba_fees,
+    COALESCE(SUM(CASE WHEN t.txn_type = 'SHIPPING_LABEL' AND t.amount < 0 THEN t.amount ELSE 0 END), 0) AS s_amz_shipping,
+    COALESCE(SUM(CASE WHEN t.txn_type = 'SALE' THEN COALESCE(t.selling_fees, 0)
+                      WHEN t.txn_type = 'REFERRAL_FEE' THEN t.amount
+                      ELSE 0 END), 0) AS s_amz_fees,
+    COALESCE(SUM(CASE WHEN t.txn_type = 'SALE' THEN COALESCE(t.other_fees, 0)
+                      WHEN t.txn_type IN ('OTHER_FEE','PACKING_FEE') THEN t.amount
+                      WHEN t.txn_type IN ('SAFET_CLAIM','SAFE_T_CLAIM','ADJUSTMENT') AND t.amount < 0 THEN t.amount
+                      ELSE 0 END), 0) AS s_other_expenses
 FROM transactions t
 WHERE TRIM(t.settlement_id) = @smId
   AND COALESCE(t.external_txn_id, '') NOT LIKE 'EBAY_SUP_%'
   AND COALESCE(t.external_txn_id, '') NOT LIKE 'AMZ_SUP_%'
+  AND COALESCE(t.external_txn_id, '') NOT LIKE 'VEEQO_%'
 GROUP BY UPPER(t.platform), TRIM(t.settlement_id)
-LIMIT 1;", conn);
-        smCmd.Parameters.AddWithValue("@smId", activeSettleId);
-        await using var smR = await smCmd.ExecuteReaderAsync();
-        if (await smR.ReadAsync())
+LIMIT 1;", conn))
         {
-            var sPlat = smR.IsDBNull("s_plat") ? "" : smR.GetString("s_plat");
-            var sId = smR.IsDBNull("s_id") ? activeSettleId! : smR.GetString("s_id");
-            var sMin = smR.IsDBNull("s_min") ? sd : smR.GetDateTime("s_min").Date;
-            var sMax = smR.IsDBNull("s_max") ? ed : smR.GetDateTime("s_max").Date;
-            var sCnt = smR.IsDBNull("s_cnt") ? 0 : smR.GetInt32("s_cnt");
-            var sNet = smR.IsDBNull("s_net") ? 0m : smR.GetDecimal("s_net");
+            smCmd.Parameters.AddWithValue("@smId", activeSettleId);
+            await using var smR = await smCmd.ExecuteReaderAsync();
+            if (await smR.ReadAsync())
+            {
+                foundSm = true;
+                sPlat = smR.IsDBNull("s_plat") ? "" : smR.GetString("s_plat");
+                sId = smR.IsDBNull("s_id") ? activeSettleId! : smR.GetString("s_id");
+                sMin = smR.IsDBNull("s_min") ? sd : smR.GetDateTime("s_min").Date;
+                sMax = smR.IsDBNull("s_max") ? ed : smR.GetDateTime("s_max").Date;
+                sCnt = smR.IsDBNull("s_cnt") ? 0 : smR.GetInt32("s_cnt");
+                sNet = smR.IsDBNull("s_net") ? 0m : smR.GetDecimal("s_net");
+                sSales = smR.IsDBNull("s_sales") ? 0m : smR.GetDecimal("s_sales");
+                sRefunds = smR.IsDBNull("s_refunds") ? 0m : smR.GetDecimal("s_refunds");
+                sRefundedSales = smR.IsDBNull("s_ref_sales") ? 0m : smR.GetDecimal("s_ref_sales");
+                sRefundedExp = smR.IsDBNull("s_ref_exp") ? 0m : smR.GetDecimal("s_ref_exp");
+                sExpenses = smR.IsDBNull("s_expenses") ? 0m : smR.GetDecimal("s_expenses");
+                sProdCharges = smR.IsDBNull("s_prod_charges") ? 0m : smR.GetDecimal("s_prod_charges");
+                sShipCredits = smR.IsDBNull("s_ship_credits") ? 0m : smR.GetDecimal("s_ship_credits");
+                sOtherCredits = smR.IsDBNull("s_other_credits") ? 0m : smR.GetDecimal("s_other_credits");
+                sFbaFees = smR.IsDBNull("s_fba_fees") ? 0m : smR.GetDecimal("s_fba_fees");
+                sAmzShipping = smR.IsDBNull("s_amz_shipping") ? 0m : smR.GetDecimal("s_amz_shipping");
+                sAmzFees = smR.IsDBNull("s_amz_fees") ? 0m : smR.GetDecimal("s_amz_fees");
+                sOtherExpenses = smR.IsDBNull("s_other_expenses") ? 0m : smR.GetDecimal("s_other_expenses");
+            }
+        }
+
+        if (foundSm)
+        {
             sd = sMin;
             ed = sMax;
+            var sProceeds = sSales + sRefunds + sExpenses;
+            // Linked external Veeqo shipping for orders in this settlement
+            await using (var vCmd = new MySqlCommand(@"
+SELECT COALESCE(SUM(v.amount), 0)
+FROM transactions v
+WHERE v.txn_type = 'SHIPPING_LABEL'
+  AND COALESCE(v.external_txn_id, '') LIKE 'VEEQO_%'
+  AND COALESCE(TRIM(v.settlement_id), '') = ''
+  AND UPPER(v.platform) = @vp
+  AND v.external_order_id IN (
+      SELECT DISTINCT s2.external_order_id
+      FROM transactions s2
+      WHERE TRIM(s2.settlement_id) = @vs
+        AND UPPER(s2.platform) = @vp
+        AND s2.txn_type = 'SALE'
+        AND s2.external_order_id IS NOT NULL
+        AND TRIM(s2.external_order_id) <> ''
+  );", conn))
+            {
+                vCmd.Parameters.AddWithValue("@vp", sPlat);
+                vCmd.Parameters.AddWithValue("@vs", sId);
+                var vo = await vCmd.ExecuteScalarAsync();
+                if (vo != null && vo != DBNull.Value) sVeeqo = Convert.ToDecimal(vo);
+            }
+
+            // Match Amazon bank transfer for THIS settlement (Amazon logs a settlement's payout
+            // inside the NEXT settlement ID, so match by exact ABS(amount) ~= ABS(netProceeds) within +14 days)
+            decimal? transferAmt = null;
+            string? transferDate = null, transferRef = null, transferSettleId = null;
+            await using (var trCmd = new MySqlCommand(@"
+SELECT posted_at, amount, COALESCE(description, '') AS descr, TRIM(COALESCE(settlement_id, '')) AS sid
+FROM transactions
+WHERE UPPER(platform) = @tp
+  AND txn_type IN ('PAYOUT','TRANSFER','DISBURSEMENT')
+  AND ABS(ABS(amount) - ABS(@tNet)) < 0.02
+  AND posted_at >= @tMin AND posted_at <= DATE_ADD(@tMax, INTERVAL 14 DAY)
+ORDER BY (CASE WHEN TRIM(COALESCE(settlement_id, '')) <> @tSid THEN 0 ELSE 1 END), posted_at ASC
+LIMIT 1;", conn))
+            {
+                trCmd.Parameters.AddWithValue("@tp", sPlat);
+                trCmd.Parameters.AddWithValue("@tNet", sProceeds != 0 ? sProceeds : sNet);
+                trCmd.Parameters.AddWithValue("@tMin", sMin);
+                trCmd.Parameters.AddWithValue("@tMax", sMax);
+                trCmd.Parameters.AddWithValue("@tSid", sId);
+                await using var trR = await trCmd.ExecuteReaderAsync();
+                if (await trR.ReadAsync())
+                {
+                    transferAmt = Math.Abs(trR.GetDecimal("amount"));
+                    transferDate = trR.GetDateTime("posted_at").ToString("yyyy-MM-dd");
+                    transferSettleId = trR.GetString("sid");
+                    var descr = trR.GetString("descr");
+                    var mRef = Regex.Match(descr, @"Bank Transfer ID:\s*([A-Z0-9]+)", RegexOptions.IgnoreCase);
+                    transferRef = mRef.Success ? mRef.Groups[1].Value : (string.IsNullOrWhiteSpace(descr) ? null : descr);
+                }
+            }
+
+            // Also capture any PAYOUT/TRANSFER row stored INSIDE this settlement (usually previous cycle's payout)
+            decimal? prevTransferAmt = null;
+            string? prevTransferDate = null, prevTransferRef = null;
+            await using (var ptCmd = new MySqlCommand(@"
+SELECT posted_at, amount, COALESCE(description, '') AS descr
+FROM transactions
+WHERE UPPER(platform) = @ptp
+  AND TRIM(COALESCE(settlement_id, '')) = @ptSid
+  AND txn_type IN ('PAYOUT','TRANSFER','DISBURSEMENT')
+ORDER BY posted_at ASC
+LIMIT 1;", conn))
+            {
+                ptCmd.Parameters.AddWithValue("@ptp", sPlat);
+                ptCmd.Parameters.AddWithValue("@ptSid", sId);
+                await using var ptR = await ptCmd.ExecuteReaderAsync();
+                if (await ptR.ReadAsync())
+                {
+                    prevTransferAmt = Math.Abs(ptR.GetDecimal("amount"));
+                    prevTransferDate = ptR.GetDateTime("posted_at").ToString("yyyy-MM-dd");
+                    var descr = ptR.GetString("descr");
+                    var mRef = Regex.Match(descr, @"Bank Transfer ID:\s*([A-Z0-9]+)", RegexOptions.IgnoreCase);
+                    prevTransferRef = mRef.Success ? mRef.Groups[1].Value : null;
+                }
+            }
+
             selectedSettlement = new
             {
                 settlementId = sId,
@@ -1953,7 +2087,32 @@ LIMIT 1;", conn);
                 maxDate = sMax.ToString("yyyy-MM-dd"),
                 periodLabel = $"{sMin:yyyy-MM-dd} to {sMax:yyyy-MM-dd}",
                 txnCount = sCnt,
-                netAmount = sNet
+                netAmount = sNet,
+                beginningBalance = 0m,
+                netProceeds = (sProdCharges + sShipCredits + sOtherCredits + sRefundedExp + sRefundedSales + sFbaFees + sAmzShipping + sAmzFees + sOtherExpenses) != 0
+                    ? (sProdCharges + sShipCredits + sOtherCredits + sRefundedExp + sRefundedSales + sFbaFees + sAmzShipping + sAmzFees + sOtherExpenses)
+                    : sNet,
+                sales = sProdCharges + sShipCredits + sOtherCredits,
+                productCharges = sProdCharges,
+                shippingCredits = sShipCredits,
+                otherCredits = sOtherCredits,
+                refunds = sRefunds,
+                refundedSales = sRefundedSales,
+                refundedExpenses = sRefundedExp,
+                expenses = sFbaFees + sAmzShipping + sAmzFees + sOtherExpenses,
+                fbaFees = sFbaFees,
+                amazonShipping = sAmzShipping,
+                amazonFees = sAmzFees,
+                otherExpenses = sOtherExpenses,
+                veeqoShipping = sVeeqo,
+                netAfterVeeqo = sNet + sVeeqo,
+                transferAmount = transferAmt,
+                transferDate,
+                transferRef,
+                transferLoggedInSettlement = transferSettleId,
+                prevCycleTransferAmount = prevTransferAmt,
+                prevCycleTransferDate = prevTransferDate,
+                prevCycleTransferRef = prevTransferRef
             };
         }
     }
