@@ -34,4 +34,5 @@ D:\My_Work\git\AiReseller.Api\obj\Debug\net10.0\AiReseller.Api.genruntimeconfig.
 D:\My_Work\git\AiReseller.Api\obj\Debug\net10.0\ref\AiReseller.Api.dll
 D:\My_Work\git\AiReseller.Api\bin\Debug\net10.0\AiReseller.Api.staticwebassets.runtime.json
 D:\My_Work\git\AiReseller.Api\obj\Debug\net10.0\compressed\amgt9hv4nx-{0}-z8pae0ip49-z8pae0ip49.gz
-D:\My_Work\git\AiReseller.Api\obj\Debug\net10.0\compressed\2gypsx0bq9-{0}-uu8uvcqcmp-uu8uvcqcmp.gz
+D:\My_Work\git\AiReseller.Api\obj\Debug\net10.0\AiReseller.Api.sourcelink.json
+D:\My_Work\git\AiReseller.Api\obj\Debug\net10.0\compressed\2gypsx0bq9-{0}-dapjk97wkp-dapjk97wkp.gz

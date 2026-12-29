@@ -648,7 +648,8 @@ FOR UPDATE;", conn, tx))
     var effectiveCost = req.UnitCost.HasValue && req.UnitCost.Value >= 0 ? req.UnitCost.Value : currentCost;
     var effectiveSourceRef = !string.IsNullOrWhiteSpace(req.SourceRef) ? req.SourceRef.Trim() : (currentSourceRef ?? "");
     var effectiveItemDesc = !string.IsNullOrWhiteSpace(req.ItemDescription) ? req.ItemDescription.Trim() : (currentItemDesc ?? "");
-    var effectiveReceivedAt = req.ReceivedAt ?? currentReceivedAt;
+    // Preserve original inventory_lots.received_at; use req.ReceivedAt ?? DateTime.Now only for the movement ledger row
+    var movementCreatedAt = req.ReceivedAt ?? DateTime.Now;
 
     await using (var updLot = new MySqlCommand(@"
 UPDATE inventory_lots
@@ -656,15 +657,13 @@ SET qty_received = qty_received + @addQty,
     qty_remaining = qty_remaining + @addQty,
     unit_cost = @unitCost,
     source_ref = @sourceRef,
-    item_description = @itemDesc,
-    received_at = @receivedAt
+    item_description = @itemDesc
 WHERE lot_id = @lotId;", conn, tx))
     {
         updLot.Parameters.AddWithValue("@addQty", req.AddQty);
         updLot.Parameters.AddWithValue("@unitCost", effectiveCost);
         updLot.Parameters.AddWithValue("@sourceRef", effectiveSourceRef);
         updLot.Parameters.AddWithValue("@itemDesc", effectiveItemDesc);
-        updLot.Parameters.AddWithValue("@receivedAt", effectiveReceivedAt);
         updLot.Parameters.AddWithValue("@lotId", lotId);
         await updLot.ExecuteNonQueryAsync();
     }
@@ -676,7 +675,7 @@ VALUES (@skuId, 'PURCHASE', @qtyDelta, @unitCost, @createdAt);", conn, tx))
         insMov.Parameters.AddWithValue("@skuId", skuId);
         insMov.Parameters.AddWithValue("@qtyDelta", req.AddQty);
         insMov.Parameters.AddWithValue("@unitCost", effectiveCost);
-        insMov.Parameters.AddWithValue("@createdAt", effectiveReceivedAt);
+        insMov.Parameters.AddWithValue("@createdAt", movementCreatedAt);
         await insMov.ExecuteNonQueryAsync();
     }
 
@@ -691,7 +690,7 @@ VALUES (@skuId, 'PURCHASE', @qtyDelta, @unitCost, @createdAt);", conn, tx))
         unitCost = effectiveCost,
         sourceRef = effectiveSourceRef,
         itemDescription = effectiveItemDesc,
-        receivedAt = effectiveReceivedAt
+        receivedAt = currentReceivedAt
     });
 });
 
@@ -1292,13 +1291,23 @@ app.MapPost("/api/import/csv", async (CsvImportRequest req) =>
     var rawLines = req.Content.Replace("\r\n", "\n").Replace("\r", "\n").Split('\n');
     int skippedMetaRows = 0;
 
-    // Find first non-empty header line (silently skip Walmart "Number of Lines in file ..." metadata row)
+    // Find first non-empty header line (skip Walmart metadata row AND Amazon Custom Unified Transaction 9-line preamble)
     int headerIdx = -1;
     for (int i = 0; i < rawLines.Length; i++)
     {
-        var line = rawLines[i].Trim();
+        var line = rawLines[i].Trim().TrimStart('\uFEFF');
         if (string.IsNullOrEmpty(line)) continue;
-        if (line.StartsWith("Number of Lines in file", StringComparison.OrdinalIgnoreCase))
+        var unq = line.TrimStart('"');
+        if (line.StartsWith("Number of Lines in file", StringComparison.OrdinalIgnoreCase)
+            || unq.StartsWith("Includes Amazon Marketplace", StringComparison.OrdinalIgnoreCase)
+            || unq.StartsWith("All amounts in USD", StringComparison.OrdinalIgnoreCase)
+            || unq.StartsWith("Definitions:", StringComparison.OrdinalIgnoreCase)
+            || unq.StartsWith("date/time:", StringComparison.OrdinalIgnoreCase)
+            || unq.StartsWith("Sales tax collected:", StringComparison.OrdinalIgnoreCase)
+            || unq.StartsWith("Selling fees:", StringComparison.OrdinalIgnoreCase)
+            || unq.StartsWith("Other transaction fees:", StringComparison.OrdinalIgnoreCase)
+            || unq.StartsWith("Other:", StringComparison.OrdinalIgnoreCase)
+            || unq.StartsWith("Note:", StringComparison.OrdinalIgnoreCase))
         {
             skippedMetaRows++;
             continue;
@@ -1346,7 +1355,14 @@ app.MapPost("/api/import/csv", async (CsvImportRequest req) =>
     int cShipCred = FindCol("shipping credits", "shipping_credits", "shipping and handling");
     int cSellFees = FindCol("selling fees", "selling_fees", "commission", "final value fee");
     int cFbaFees = FindCol("fba fees", "fba_fees");
-    int cOtherFees = FindCol("other", "other_fees");
+    int cOtherTxnFees = FindCol("other transaction fees");
+    int cOtherFees = headers.FindIndex(h => h == "other" || h == "other_fees");
+    int cProdTax = FindCol("product sales tax");
+    int cWithheldTax = FindCol("marketplace withheld tax");
+    int cStatus = FindCol("transaction status", "txn_status", "status");
+    int cReleaseDate = FindCol("transaction release date", "release_date");
+    int cFulfillment = FindCol("fulfillment");
+    int cShipState = FindCol("order state", "ship_state");
     int cStore = FindCol("store");
     int cTracking = FindCol("tracking number", "tracking");
 
@@ -1396,7 +1412,7 @@ app.MapPost("/api/import/csv", async (CsvImportRequest req) =>
                 continue;
             }
 
-            var dateStr = GetVal(cDate);
+            var dateStr = Regex.Replace(GetVal(cDate), @"\s+(PDT|PST|EDT|EST|CDT|CST|MDT|MST|UTC)$", "", RegexOptions.IgnoreCase).Trim();
             if (!DateTime.TryParse(dateStr, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out var postedAt))
             {
                 if (!DateTime.TryParse(dateStr, out postedAt))
@@ -1411,8 +1427,12 @@ app.MapPost("/api/import/csv", async (CsvImportRequest req) =>
             if (detectedFormat == "VEEQO")
             {
                 var store = GetVal(cStore);
-                if (Regex.IsMatch(orderId, @"^\d{2}-\d{5}-\d{5}$")) rowPlatform = "EBAY";
+                var cleanOid = orderId.StartsWith("#RS-", StringComparison.OrdinalIgnoreCase) ? orderId[4..] : orderId;
+                if (Regex.IsMatch(cleanOid, @"^\d{2}-\d{5}-\d{5}$")) rowPlatform = "EBAY";
                 else if (store.Contains("Walmart", StringComparison.OrdinalIgnoreCase)) rowPlatform = "WALMART";
+                else if (store.Equals("Phone", StringComparison.OrdinalIgnoreCase) || store.Equals("Reship", StringComparison.OrdinalIgnoreCase)
+                         || orderId.StartsWith("#P-", StringComparison.OrdinalIgnoreCase) || orderId.StartsWith("#RS-P-", StringComparison.OrdinalIgnoreCase))
+                    rowPlatform = "OTHER";
                 else rowPlatform = "AMAZON";
             }
 
@@ -1438,9 +1458,11 @@ app.MapPost("/api/import/csv", async (CsvImportRequest req) =>
             }
             else
             {
-                if (rtUp.Contains("REFUND") || rtUp.Contains("RETURN")) txnType = "REFUND";
+                if (rtUp == "TRANSFER" || rtUp.Contains("DISBURSEMENT") || rtUp.Contains("PAYOUT")) txnType = "PAYOUT";
+                else if (rtUp.Contains("REFUND") || rtUp.Contains("RETURN")) txnType = "REFUND";
                 else if (rtUp.Contains("FBA")) txnType = "FBA_FEE";
                 else if (rtUp.Contains("SAFE-T") || rtUp.Contains("SAFET")) txnType = "SAFET_CLAIM";
+                else if (rtUp.Contains("SERVICE FEE") || rtUp.Contains("ADJUSTMENT") || rtUp.Contains("FEE")) txnType = "OTHER_FEE";
                 else if (rtUp.Contains("SHIP") || rtUp.Contains("LABEL")) txnType = "SHIPPING_LABEL";
                 else if (rtUp.Contains("ORDER") || rtUp.Contains("SALE") || string.IsNullOrWhiteSpace(rtUp)) txnType = "SALE";
                 else txnType = Regex.Replace(rtUp, @"\s+", "_");
@@ -1451,7 +1473,16 @@ app.MapPost("/api/import/csv", async (CsvImportRequest req) =>
             var shipCred = ParseDecimal(GetVal(cShipCred));
             var sellFees = ParseDecimal(GetVal(cSellFees));
             var fbaFees = ParseDecimal(GetVal(cFbaFees));
-            var otherFees = ParseDecimal(GetVal(cOtherFees));
+            var otherFees = ParseDecimal(GetVal(cOtherFees)) + ParseDecimal(GetVal(cOtherTxnFees));
+            var salesTax = ParseDecimal(GetVal(cProdTax)) + ParseDecimal(GetVal(cWithheldTax));
+            var txnStatus = GetVal(cStatus);
+            if (string.IsNullOrWhiteSpace(txnStatus)) txnStatus = null;
+            DateTime? releaseDate = null;
+            var relStr = Regex.Replace(GetVal(cReleaseDate), @"\s+(PDT|PST|EDT|EST|CDT|CST|MDT|MST|UTC)$", "", RegexOptions.IgnoreCase).Trim();
+            if (!string.IsNullOrWhiteSpace(relStr) && DateTime.TryParse(relStr, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out var relTmp))
+                releaseDate = relTmp;
+            var fulfillment = string.IsNullOrWhiteSpace(GetVal(cFulfillment)) ? null : GetVal(cFulfillment);
+            var shipState = string.IsNullOrWhiteSpace(GetVal(cShipState)) ? null : GetVal(cShipState);
 
             // For Veeqo shipping labels, ensure negative cost convention
             var finalAmount = detectedFormat == "VEEQO" ? -Math.Abs(rawAmt) : rawAmt;
@@ -1482,7 +1513,8 @@ app.MapPost("/api/import/csv", async (CsvImportRequest req) =>
             parsedRows.Add(new ParsedImportRow(
                 rowPlatform, extTxnId, postedAt, txnType, finalAmount, qty,
                 sales, shipCred, sellFees, fbaFees, otherFees,
-                skuCode, orderId, settleId, desc
+                skuCode, orderId, settleId, desc,
+                salesTax, txnStatus, releaseDate, fulfillment, shipState
             ));
         }
         catch (Exception ex)
@@ -1500,11 +1532,21 @@ app.MapPost("/api/import/csv", async (CsvImportRequest req) =>
         {
             await using var chk = new MySqlCommand(@"
 SELECT 1 FROM transactions
-WHERE platform = @p AND external_txn_id = @eid AND txn_type = @tt
+WHERE platform = @p
+  AND (
+    (external_txn_id = @eid AND txn_type = @tt)
+    OR (posted_at = @dt AND txn_type = @tt AND ABS(amount - @amt) < 0.005
+        AND COALESCE(external_order_id, '') = COALESCE(@oid, '')
+        AND COALESCE(settlement_id, '') = COALESCE(@sid, ''))
+  )
 LIMIT 1;", conn);
             chk.Parameters.AddWithValue("@p", pr.Platform);
             chk.Parameters.AddWithValue("@eid", pr.ExternalTxnId);
             chk.Parameters.AddWithValue("@tt", pr.TxnType);
+            chk.Parameters.AddWithValue("@dt", pr.PostedAt);
+            chk.Parameters.AddWithValue("@amt", pr.Amount);
+            chk.Parameters.AddWithValue("@oid", pr.ExternalOrderId);
+            chk.Parameters.AddWithValue("@sid", pr.SettlementId);
             if (await chk.ExecuteScalarAsync() != null) duplicateCount++;
         }
 
@@ -1551,17 +1593,150 @@ WHERE NOT EXISTS (SELECT 1 FROM internal_skus WHERE sku_code = @c);", conn, tx);
             existingSkus[rdr2.GetString("sku_code")] = rdr2.GetUInt64("sku_id");
     }
 
+    // Preload Master SKU / bundle mappings per (platform, platform_sku)
+    var bundleMap = new Dictionary<string, List<(ulong SkuId, int ComponentQty)>>(StringComparer.OrdinalIgnoreCase);
+    if (req.SyncMovements)
+    {
+        await using var bCmd = new MySqlCommand(@"
+SELECT UPPER(ml.platform) AS plat, ml.platform_sku, lbi.sku_id, lbi.component_qty
+FROM marketplace_listings ml
+JOIN listing_bundle_items lbi ON lbi.listing_id = ml.listing_id
+WHERE lbi.component_qty > 0;", conn, tx);
+        await using var bRdr = await bCmd.ExecuteReaderAsync();
+        while (await bRdr.ReadAsync())
+        {
+            var plat = bRdr.GetString("plat");
+            var pSku = bRdr.IsDBNull("platform_sku") ? "" : bRdr.GetString("platform_sku").Trim();
+            if (string.IsNullOrEmpty(pSku)) continue;
+            var key = $"{plat}\u001f{pSku}";
+            if (!bundleMap.TryGetValue(key, out var list))
+            {
+                list = new List<(ulong, int)>();
+                bundleMap[key] = list;
+            }
+            list.Add((bRdr.GetUInt64("sku_id"), bRdr.GetInt32("component_qty")));
+        }
+    }
+
+    int fifoMovementsCreated = 0;
+    int shortageUnits = 0;
+
+    async Task DeductFifoAsync(ulong skuId, int neededQty, string movType, DateTime postedAt)
+    {
+        int remaining = neededQty;
+        var lotsToConsume = new List<(ulong LotId, int QtyRemaining, decimal UnitCost)>();
+        await using (var lotCmd = new MySqlCommand(@"
+SELECT lot_id, qty_remaining, COALESCE(unit_cost, 0) AS unit_cost
+FROM inventory_lots
+WHERE sku_id = @sid AND qty_remaining > 0
+ORDER BY received_at ASC, lot_id ASC
+FOR UPDATE;", conn, tx))
+        {
+            lotCmd.Parameters.AddWithValue("@sid", skuId);
+            await using var lr = await lotCmd.ExecuteReaderAsync();
+            while (await lr.ReadAsync())
+            {
+                lotsToConsume.Add((lr.GetUInt64("lot_id"), lr.GetInt32("qty_remaining"), lr.GetDecimal("unit_cost")));
+            }
+        }
+
+        foreach (var lot in lotsToConsume)
+        {
+            if (remaining <= 0) break;
+            int take = Math.Min(remaining, lot.QtyRemaining);
+            await using (var updLot = new MySqlCommand(
+                "UPDATE inventory_lots SET qty_remaining = qty_remaining - @take WHERE lot_id = @lotId;", conn, tx))
+            {
+                updLot.Parameters.AddWithValue("@take", take);
+                updLot.Parameters.AddWithValue("@lotId", lot.LotId);
+                await updLot.ExecuteNonQueryAsync();
+            }
+
+            await using (var insMov = new MySqlCommand(@"
+INSERT INTO inventory_movements (sku_id, movement_type, qty_delta, unit_cost, created_at)
+VALUES (@sid, @movType, @delta, @unitCost, @dt);", conn, tx))
+            {
+                insMov.Parameters.AddWithValue("@sid", skuId);
+                insMov.Parameters.AddWithValue("@movType", movType);
+                insMov.Parameters.AddWithValue("@delta", -take);
+                insMov.Parameters.AddWithValue("@unitCost", lot.UnitCost);
+                insMov.Parameters.AddWithValue("@dt", postedAt);
+                await insMov.ExecuteNonQueryAsync();
+            }
+
+            fifoMovementsCreated++;
+            remaining -= take;
+        }
+
+        if (remaining > 0)
+        {
+            decimal fallbackCost = 0m;
+            await using (var fbCmd = new MySqlCommand(@"
+SELECT COALESCE(unit_cost, 0)
+FROM inventory_lots
+WHERE sku_id = @sid
+ORDER BY received_at DESC, lot_id DESC
+LIMIT 1;", conn, tx))
+            {
+                fbCmd.Parameters.AddWithValue("@sid", skuId);
+                var obj = await fbCmd.ExecuteScalarAsync();
+                if (obj != null && obj != DBNull.Value)
+                    fallbackCost = Convert.ToDecimal(obj);
+            }
+
+            await using (var insMov = new MySqlCommand(@"
+INSERT INTO inventory_movements (sku_id, movement_type, qty_delta, unit_cost, created_at)
+VALUES (@sid, @movType, @delta, @unitCost, @dt);", conn, tx))
+            {
+                insMov.Parameters.AddWithValue("@sid", skuId);
+                insMov.Parameters.AddWithValue("@movType", movType);
+                insMov.Parameters.AddWithValue("@delta", -remaining);
+                insMov.Parameters.AddWithValue("@unitCost", fallbackCost);
+                insMov.Parameters.AddWithValue("@dt", postedAt);
+                await insMov.ExecuteNonQueryAsync();
+            }
+
+            fifoMovementsCreated++;
+            shortageUnits += remaining;
+        }
+    }
+
     foreach (var pr in parsedRows)
     {
+        await using var existsCmd = new MySqlCommand(@"
+SELECT 1 FROM transactions
+WHERE platform = @p
+  AND (
+    (external_txn_id = @eid AND txn_type = @tt)
+    OR (posted_at = @dt AND txn_type = @tt AND ABS(amount - @amt) < 0.005
+        AND COALESCE(external_order_id, '') = COALESCE(@oid, '')
+        AND COALESCE(settlement_id, '') = COALESCE(@sid, ''))
+  )
+LIMIT 1;", conn, tx);
+        existsCmd.Parameters.AddWithValue("@p", pr.Platform);
+        existsCmd.Parameters.AddWithValue("@eid", pr.ExternalTxnId);
+        existsCmd.Parameters.AddWithValue("@tt", pr.TxnType);
+        existsCmd.Parameters.AddWithValue("@dt", pr.PostedAt);
+        existsCmd.Parameters.AddWithValue("@amt", pr.Amount);
+        existsCmd.Parameters.AddWithValue("@oid", pr.ExternalOrderId);
+        existsCmd.Parameters.AddWithValue("@sid", pr.SettlementId);
+        if (await existsCmd.ExecuteScalarAsync() != null)
+        {
+            duplicateCount++;
+            continue;
+        }
+
         await using var insTxn = new MySqlCommand(@"
 INSERT IGNORE INTO transactions
     (platform, external_txn_id, posted_at, txn_type, amount, quantity,
-     product_sales, shipping_credits, selling_fees, fba_fees, other_fees,
-     platform_sku, external_order_id, settlement_id, description)
+     product_sales, shipping_credits, selling_fees, fba_fees, other_fees, sales_tax,
+     platform_sku, external_order_id, settlement_id, description,
+     txn_status, release_date, fulfillment, ship_state)
 VALUES
     (@platform, @extId, @postedAt, @txnType, @amount, @qty,
-     @sales, @shipCred, @sellFees, @fbaFees, @otherFees,
-     @sku, @orderId, @settleId, @desc);", conn, tx);
+     @sales, @shipCred, @sellFees, @fbaFees, @otherFees, @salesTax,
+     @sku, @orderId, @settleId, @desc,
+     @txnStatus, @releaseDate, @fulfillment, @shipState);", conn, tx);
         insTxn.Parameters.AddWithValue("@platform", pr.Platform);
         insTxn.Parameters.AddWithValue("@extId", pr.ExternalTxnId);
         insTxn.Parameters.AddWithValue("@postedAt", pr.PostedAt);
@@ -1573,25 +1748,37 @@ VALUES
         insTxn.Parameters.AddWithValue("@sellFees", pr.SellingFees);
         insTxn.Parameters.AddWithValue("@fbaFees", pr.FbaFees);
         insTxn.Parameters.AddWithValue("@otherFees", pr.OtherFees);
+        insTxn.Parameters.AddWithValue("@salesTax", pr.SalesTax);
         insTxn.Parameters.AddWithValue("@sku", string.IsNullOrWhiteSpace(pr.PlatformSku) ? DBNull.Value : pr.PlatformSku);
         insTxn.Parameters.AddWithValue("@orderId", string.IsNullOrWhiteSpace(pr.ExternalOrderId) ? DBNull.Value : pr.ExternalOrderId);
         insTxn.Parameters.AddWithValue("@settleId", string.IsNullOrWhiteSpace(pr.SettlementId) ? DBNull.Value : pr.SettlementId);
         insTxn.Parameters.AddWithValue("@desc", pr.Description);
+        insTxn.Parameters.AddWithValue("@txnStatus", (object?)pr.TxnStatus ?? DBNull.Value);
+        insTxn.Parameters.AddWithValue("@releaseDate", (object?)pr.ReleaseDate ?? DBNull.Value);
+        insTxn.Parameters.AddWithValue("@fulfillment", (object?)pr.Fulfillment ?? DBNull.Value);
+        insTxn.Parameters.AddWithValue("@shipState", (object?)pr.ShipState ?? DBNull.Value);
 
         var aff = await insTxn.ExecuteNonQueryAsync();
         if (aff > 0)
         {
             insertedCount++;
-            if (req.SyncMovements && pr.TxnType == "SALE" && pr.Qty > 0 && !string.IsNullOrWhiteSpace(pr.PlatformSku)
-                && existingSkus.TryGetValue(pr.PlatformSku, out var sid))
+            if (req.SyncMovements && pr.TxnType == "SALE" && pr.Qty > 0 && !string.IsNullOrWhiteSpace(pr.PlatformSku))
             {
-                await using var insMov = new MySqlCommand(@"
-INSERT INTO inventory_movements (sku_id, movement_type, qty_delta, unit_cost, created_at)
-VALUES (@sid, 'SALE', @delta, 0, @dt);", conn, tx);
-                insMov.Parameters.AddWithValue("@sid", sid);
-                insMov.Parameters.AddWithValue("@delta", -pr.Qty);
-                insMov.Parameters.AddWithValue("@dt", pr.PostedAt);
-                await insMov.ExecuteNonQueryAsync();
+                var pSkuTrim = pr.PlatformSku.Trim();
+                var mapKey = $"{pr.Platform.ToUpperInvariant()}\u001f{pSkuTrim}";
+                if (bundleMap.TryGetValue(mapKey, out var comps) && comps.Count > 0)
+                {
+                    foreach (var comp in comps)
+                    {
+                        var needed = pr.Qty * comp.ComponentQty;
+                        var movType = (comps.Count > 1 || comp.ComponentQty > 1) ? "BUNDLE_OUT" : "SALE";
+                        await DeductFifoAsync(comp.SkuId, needed, movType, pr.PostedAt);
+                    }
+                }
+                else if (existingSkus.TryGetValue(pSkuTrim, out var directSkuId))
+                {
+                    await DeductFifoAsync(directSkuId, pr.Qty, "SALE", pr.PostedAt);
+                }
             }
         }
         else
@@ -1628,6 +1815,8 @@ WHERE sh.txn_type = 'SHIPPING_LABEL'
         duplicateCount,
         insertedCount,
         newSkuCount = createdSkuCount,
+        fifoMovementsCreated,
+        shortageUnits,
         skippedMetaRows,
         invalidCount = invalidRows.Count,
         invalidRows
@@ -1635,9 +1824,88 @@ WHERE sh.txn_type = 'SHIPPING_LABEL'
 });
 
 // ---------------------------------------------------------------------------
+// Settlements (GET /api/settlements?platform=...)
+// ---------------------------------------------------------------------------
+app.MapGet("/api/settlements", async (string? platform) =>
+{
+    await using var conn = new MySqlConnection(GetConnStr());
+    await conn.OpenAsync();
+
+    var sql = @"
+SELECT
+    UPPER(t.platform) AS plat,
+    TRIM(t.settlement_id) AS sid,
+    MIN(DATE(t.posted_at)) AS min_dt,
+    MAX(DATE(t.posted_at)) AS max_dt,
+    SUM(CASE WHEN t.txn_type NOT IN ('PAYOUT','TRANSFER','DISBURSEMENT') THEN 1 ELSE 0 END) AS txn_count,
+    COALESCE(SUM(CASE WHEN t.txn_type NOT IN ('PAYOUT','TRANSFER','DISBURSEMENT') THEN t.amount ELSE 0 END), 0) AS net_amount,
+    COALESCE((
+        SELECT SUM(v.amount)
+        FROM transactions v
+        WHERE v.txn_type = 'SHIPPING_LABEL'
+          AND COALESCE(v.external_txn_id, '') LIKE 'VEEQO_%'
+          AND COALESCE(TRIM(v.settlement_id), '') = ''
+          AND UPPER(v.platform) = UPPER(t.platform)
+          AND v.external_order_id IN (
+              SELECT DISTINCT s2.external_order_id
+              FROM transactions s2
+              WHERE TRIM(s2.settlement_id) = TRIM(t.settlement_id)
+                AND UPPER(s2.platform) = UPPER(t.platform)
+                AND s2.txn_type = 'SALE'
+                AND s2.external_order_id IS NOT NULL
+                AND TRIM(s2.external_order_id) <> ''
+          )
+    ), 0) AS veeqo_shipping
+FROM transactions t
+WHERE t.settlement_id IS NOT NULL
+  AND TRIM(t.settlement_id) <> ''
+  AND COALESCE(t.external_txn_id, '') NOT LIKE 'EBAY_SUP_%'
+  AND COALESCE(t.external_txn_id, '') NOT LIKE 'AMZ_SUP_%'
+";
+    await using var cmd = new MySqlCommand { Connection = conn };
+    if (!string.IsNullOrWhiteSpace(platform)
+        && !platform.Equals("ALL", StringComparison.OrdinalIgnoreCase)
+        && !platform.Equals("VEEQO", StringComparison.OrdinalIgnoreCase))
+    {
+        sql += " AND UPPER(t.platform) = @sPlat ";
+        cmd.Parameters.AddWithValue("@sPlat", platform.Trim().ToUpperInvariant());
+    }
+    sql += @"
+GROUP BY UPPER(t.platform), TRIM(t.settlement_id)
+ORDER BY MAX(t.posted_at) DESC, TRIM(t.settlement_id) DESC;";
+    cmd.CommandText = sql;
+
+    var rows = new List<object>();
+    await using var rdr = await cmd.ExecuteReaderAsync();
+    while (await rdr.ReadAsync())
+    {
+        var plat = rdr.IsDBNull("plat") ? "" : rdr.GetString("plat");
+        var sid = rdr.IsDBNull("sid") ? "" : rdr.GetString("sid");
+        var minD = rdr.IsDBNull("min_dt") ? "" : rdr.GetDateTime("min_dt").ToString("yyyy-MM-dd");
+        var maxD = rdr.IsDBNull("max_dt") ? "" : rdr.GetDateTime("max_dt").ToString("yyyy-MM-dd");
+        var cnt = rdr.IsDBNull("txn_count") ? 0 : rdr.GetInt32("txn_count");
+        var net = rdr.IsDBNull("net_amount") ? 0m : rdr.GetDecimal("net_amount");
+        var veeqo = rdr.IsDBNull("veeqo_shipping") ? 0m : rdr.GetDecimal("veeqo_shipping");
+        rows.Add(new
+        {
+            platform = plat,
+            settlementId = sid,
+            minDate = minD,
+            maxDate = maxD,
+            periodLabel = $"{minD} to {maxD}",
+            txnCount = cnt,
+            netAmount = net,
+            veeqoShipping = veeqo,
+            netAfterVeeqo = net + veeqo
+        });
+    }
+    return Results.Ok(rows);
+});
+
+// ---------------------------------------------------------------------------
 // P&L Reconciliation (Settlement Details + Unified Ledger + By SKU + By Platform + Expenses Breakdown)
 // ---------------------------------------------------------------------------
-app.MapGet("/api/pnl", async (string? startDate, string? endDate, string? platform, string? sku, string? txnType, string? search) =>
+app.MapGet("/api/pnl", async (string? startDate, string? endDate, string? platform, string? sku, string? txnType, string? search, string? settlementId, string? statusFilter) =>
 {
     var sd = DateTime.TryParse(startDate, out var sTmp) ? sTmp.Date : new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
     var ed = DateTime.TryParse(endDate, out var eTmp) ? eTmp.Date : DateTime.Today;
@@ -1645,11 +1913,56 @@ app.MapGet("/api/pnl", async (string? startDate, string? endDate, string? platfo
     await using var conn = new MySqlConnection(GetConnStr());
     await conn.OpenAsync();
 
+    var activeSettleId = settlementId?.Trim();
+    object? selectedSettlement = null;
+    bool hasSettlement = !string.IsNullOrWhiteSpace(activeSettleId);
+
+    if (hasSettlement)
+    {
+        await using var smCmd = new MySqlCommand(@"
+SELECT
+    UPPER(t.platform) AS s_plat,
+    TRIM(t.settlement_id) AS s_id,
+    MIN(DATE(t.posted_at)) AS s_min,
+    MAX(DATE(t.posted_at)) AS s_max,
+    COUNT(*) AS s_cnt,
+    COALESCE(SUM(t.amount), 0) AS s_net
+FROM transactions t
+WHERE TRIM(t.settlement_id) = @smId
+  AND COALESCE(t.external_txn_id, '') NOT LIKE 'EBAY_SUP_%'
+  AND COALESCE(t.external_txn_id, '') NOT LIKE 'AMZ_SUP_%'
+GROUP BY UPPER(t.platform), TRIM(t.settlement_id)
+LIMIT 1;", conn);
+        smCmd.Parameters.AddWithValue("@smId", activeSettleId);
+        await using var smR = await smCmd.ExecuteReaderAsync();
+        if (await smR.ReadAsync())
+        {
+            var sPlat = smR.IsDBNull("s_plat") ? "" : smR.GetString("s_plat");
+            var sId = smR.IsDBNull("s_id") ? activeSettleId! : smR.GetString("s_id");
+            var sMin = smR.IsDBNull("s_min") ? sd : smR.GetDateTime("s_min").Date;
+            var sMax = smR.IsDBNull("s_max") ? ed : smR.GetDateTime("s_max").Date;
+            var sCnt = smR.IsDBNull("s_cnt") ? 0 : smR.GetInt32("s_cnt");
+            var sNet = smR.IsDBNull("s_net") ? 0m : smR.GetDecimal("s_net");
+            sd = sMin;
+            ed = sMax;
+            selectedSettlement = new
+            {
+                settlementId = sId,
+                platform = sPlat,
+                minDate = sMin.ToString("yyyy-MM-dd"),
+                maxDate = sMax.ToString("yyyy-MM-dd"),
+                periodLabel = $"{sMin:yyyy-MM-dd} to {sMax:yyyy-MM-dd}",
+                txnCount = sCnt,
+                netAmount = sNet
+            };
+        }
+    }
+
     var ledgerRows = new List<object>();
 
-    decimal grossSales = 0, refunds = 0, referralFees = 0, packingFees = 0, fbaFees = 0, safetClaim = 0, otherFees = 0;
+    decimal grossSales = 0, shippingCredits = 0, refunds = 0, refundedSales = 0, refundedExpenses = 0, referralFees = 0, packingFees = 0, fbaFees = 0, safetClaim = 0, otherFees = 0;
     decimal veeqoShipping = 0, amazonShipping = 0, walmartShipping = 0, ebayShipping = 0;
-    decimal expensesTotal = 0, totalCogs = 0;
+    decimal expensesTotal = 0, totalCogs = 0, movementTotalCogs = 0;
     int unitsSold = 0;
     var orderIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -1658,10 +1971,14 @@ app.MapGet("/api/pnl", async (string? startDate, string? endDate, string? platfo
     var platAcc = new Dictionary<string, PnlPlatformAccum>(StringComparer.OrdinalIgnoreCase);
     var expCatAcc = new Dictionary<string, PnlExpenseCatAccum>(StringComparer.OrdinalIgnoreCase);
 
-    // Load COGS by Master SKU inside date range (distinct parameter names @cs/@ce)
+    // Load COGS & weighted average unit cost by Master SKU inside date range (distinct parameter names @cs/@ce)
     var cogsBySkuId = new Dictionary<ulong, decimal>();
+    var qtyBySkuId = new Dictionary<ulong, decimal>();
+    var unitCostBySkuId = new Dictionary<ulong, decimal>();
     await using (var cogsCmd = new MySqlCommand(@"
-SELECT sku_id, COALESCE(SUM(ABS(qty_delta) * COALESCE(unit_cost, 0)), 0) AS sku_cogs
+SELECT sku_id,
+       COALESCE(SUM(ABS(qty_delta) * COALESCE(unit_cost, 0)), 0) AS sku_cogs,
+       COALESCE(SUM(ABS(qty_delta)), 0) AS sku_qty
 FROM inventory_movements
 WHERE movement_type IN ('SALE', 'BUNDLE_OUT')
   AND created_at >= @cs AND created_at < @ce
@@ -1674,8 +1991,30 @@ GROUP BY sku_id;", conn))
         {
             var sid = cr.GetUInt64("sku_id");
             var val = cr.GetDecimal("sku_cogs");
+            var q = cr.GetDecimal("sku_qty");
             cogsBySkuId[sid] = val;
-            totalCogs += val;
+            qtyBySkuId[sid] = q;
+            if (q > 0) unitCostBySkuId[sid] = val / q;
+            movementTotalCogs += val;
+        }
+    }
+
+    // Fallback latest lot unit cost per Master SKU (used only if a sold SKU has no movement in window)
+    var fallbackLotCostBySkuId = new Dictionary<ulong, decimal>();
+    await using (var lotCostCmd = new MySqlCommand(@"
+SELECT l.sku_id, COALESCE(l.unit_cost, 0) AS unit_cost
+FROM inventory_lots l
+INNER JOIN (
+    SELECT sku_id, MAX(lot_id) AS max_lot_id
+    FROM inventory_lots
+    WHERE COALESCE(unit_cost, 0) > 0
+    GROUP BY sku_id
+) latest ON latest.sku_id = l.sku_id AND latest.max_lot_id = l.lot_id;", conn))
+    {
+        await using var lr = await lotCostCmd.ExecuteReaderAsync();
+        while (await lr.ReadAsync())
+        {
+            fallbackLotCostBySkuId[lr.GetUInt64("sku_id")] = lr.GetDecimal("unit_cost");
         }
     }
 
@@ -1711,18 +2050,48 @@ SELECT
 FROM transactions t
 LEFT JOIN marketplace_listings ml
   ON ml.platform = t.platform AND ml.platform_sku = t.platform_sku
-LEFT JOIN listing_bundle_items lbi
+LEFT JOIN (
+    SELECT listing_id, MIN(sku_id) AS sku_id
+    FROM listing_bundle_items
+    GROUP BY listing_id
+) lbi
   ON lbi.listing_id = ml.listing_id
 LEFT JOIN internal_skus m_map
   ON m_map.sku_id = lbi.sku_id
 LEFT JOIN internal_skus s_direct
   ON s_direct.sku_code = t.platform_sku
-WHERE t.posted_at >= @fs AND t.posted_at < @fe
-  AND t.external_txn_id NOT LIKE 'EBAY_SUP_%'
+WHERE t.external_txn_id NOT LIKE 'EBAY_SUP_%'
+  AND t.external_txn_id NOT LIKE 'AMZ_SUP_%'
 ";
         await using var tCmd = new MySqlCommand { Connection = conn };
-        tCmd.Parameters.AddWithValue("@fs", sd);
-        tCmd.Parameters.AddWithValue("@fe", ed.AddDays(1));
+        if (hasSettlement)
+        {
+            // Include settlement's own rows PLUS any un-settled SHIPPING_LABEL (e.g. VEEQO_*)
+            // whose external_order_id matches a SALE row in this settlement (never double-counts).
+            tSql += @" AND (
+                TRIM(t.settlement_id) = @tSettleId
+                OR (
+                    t.txn_type = 'SHIPPING_LABEL'
+                    AND COALESCE(NULLIF(TRIM(t.settlement_id), ''), '') = ''
+                    AND COALESCE(NULLIF(TRIM(t.external_order_id), ''), '') <> ''
+                    AND t.external_order_id IN (
+                        SELECT DISTINCT s2.external_order_id
+                        FROM transactions s2
+                        WHERE TRIM(s2.settlement_id) = @tSettleId
+                          AND s2.txn_type = 'SALE'
+                          AND s2.external_order_id IS NOT NULL
+                          AND TRIM(s2.external_order_id) <> ''
+                    )
+                )
+            ) ";
+            tCmd.Parameters.AddWithValue("@tSettleId", activeSettleId);
+        }
+        else
+        {
+            tSql += " AND t.posted_at >= @fs AND t.posted_at < @fe ";
+            tCmd.Parameters.AddWithValue("@fs", sd);
+            tCmd.Parameters.AddWithValue("@fe", ed.AddDays(1));
+        }
 
         if (!string.IsNullOrWhiteSpace(platform) && !platform.Equals("ALL", StringComparison.OrdinalIgnoreCase))
         {
@@ -1738,6 +2107,11 @@ WHERE t.posted_at >= @fs AND t.posted_at < @fe
         {
             tSql += " AND t.txn_type = @tType ";
             tCmd.Parameters.AddWithValue("@tType", txnType.Trim().ToUpperInvariant());
+        }
+        if (!string.IsNullOrWhiteSpace(statusFilter) && !statusFilter.Equals("ALL", StringComparison.OrdinalIgnoreCase))
+        {
+            tSql += " AND UPPER(COALESCE(t.txn_status, '')) = @tStatus ";
+            tCmd.Parameters.AddWithValue("@tStatus", statusFilter.Trim().ToUpperInvariant());
         }
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -1759,6 +2133,7 @@ WHERE t.posted_at >= @fs AND t.posted_at < @fe
             var amt = rdr.GetDecimal("amount");
             var qty = rdr.IsDBNull("quantity") ? 0 : rdr.GetInt32("quantity");
             var ps = rdr.IsDBNull("product_sales") ? 0m : rdr.GetDecimal("product_sales");
+            var shc = rdr.IsDBNull("shipping_credits") ? 0m : rdr.GetDecimal("shipping_credits");
             var sf = rdr.IsDBNull("selling_fees") ? 0m : rdr.GetDecimal("selling_fees");
             var ff = rdr.IsDBNull("fba_fees") ? 0m : rdr.GetDecimal("fba_fees");
             var of = rdr.IsDBNull("other_fees") ? 0m : rdr.GetDecimal("other_fees");
@@ -1785,75 +2160,115 @@ WHERE t.posted_at >= @fs AND t.posted_at < @fe
                 platAcc[plat] = pa;
             }
 
-            if (tt == "SALE")
-            {
-                var saleVal = ps != 0 ? ps : amt;
-                grossSales += saleVal;
-                unitsSold += qty;
-                sa.GrossSales += saleVal;
-                sa.UnitsSold += qty;
-                pa.GrossSales += saleVal;
-                pa.UnitsSold += qty;
-                if (!string.IsNullOrWhiteSpace(oid))
-                {
-                    orderIds.Add(oid);
-                    sa.OrderIds.Add(oid);
-                    pa.OrderIds.Add(oid);
-                }
-            }
-            else if (tt == "REFUND" || tt == "RETURN")
-            {
-                refunds += amt;
-                sa.Refunds += amt;
-                pa.Refunds += amt;
-            }
-            else if (tt == "REFERRAL_FEE")
-            {
-                referralFees += amt;
-                sa.Fees += amt;
-                pa.Fees += amt;
-            }
-            else if (tt == "FBA_FEE")
-            {
-                fbaFees += amt;
-                sa.Fees += amt;
-                pa.Fees += amt;
-            }
-            else if (tt == "PACKING_FEE")
-            {
-                packingFees += amt;
-                sa.Fees += amt;
-                pa.Fees += amt;
-            }
-            else if (tt == "SAFET_CLAIM")
-            {
-                safetClaim += amt;
-            }
-            else if (tt == "SHIPPING_LABEL")
-            {
-                if (extId.StartsWith("VEEQO_", StringComparison.OrdinalIgnoreCase)) veeqoShipping += amt;
-                else if (plat == "AMAZON") amazonShipping += amt;
-                else if (plat == "WALMART") walmartShipping += amt;
-                else if (plat == "EBAY") ebayShipping += amt;
-                else otherFees += amt;
-                sa.Shipping += amt;
-                pa.Shipping += amt;
-            }
-            else
-            {
-                otherFees += amt;
-                sa.Fees += amt;
-                pa.Fees += amt;
-            }
+            // Strictly exclude non-P&L payout/transfer/reserve/tax rows from all P&L math
+            bool isNonPnlType = tt is "PAYOUT" or "TRANSFER" or "DISBURSEMENT" or "WITHDRAWAL"
+                or "DEPOSIT" or "BANK_TRANSFER" or "RESERVE" or "TAX_COLLECTED" or "TAX_REMITTED"
+                or "TAX_WITHHELD" or "PRODUCT_TAX";
 
-            referralFees += sf;
-            fbaFees += ff;
-            otherFees += of;
-            var subFees = sf + ff + of;
-            if (subFees != 0)
+            if (!isNonPnlType)
             {
-                sa.Fees += subFees;
-                pa.Fees += subFees;
+                switch (tt)
+                {
+                    case "SALE":
+                    {
+                        var saleVal = ps != 0 ? ps : amt;
+                        grossSales += saleVal;
+                        shippingCredits += shc;
+                        unitsSold += qty;
+                        sa.GrossSales += saleVal;
+                        sa.ShippingCredits += shc;
+                        sa.UnitsSold += qty;
+                        if (qty != 0)
+                            sa.UnitsByPlatform[plat] = sa.UnitsByPlatform.TryGetValue(plat, out var curU) ? curU + qty : qty;
+                        pa.GrossSales += saleVal;
+                        pa.ShippingCredits += shc;
+                        pa.UnitsSold += qty;
+                        if (!string.IsNullOrWhiteSpace(oid))
+                        {
+                            orderIds.Add(oid);
+                            sa.OrderIds.Add(oid);
+                            pa.OrderIds.Add(oid);
+                        }
+                        // Fee sub-columns on SALE rows (do NOT add amount)
+                        referralFees += sf;
+                        fbaFees += ff;
+                        otherFees += of;
+                        var saleSubFees = sf + ff + of;
+                        if (saleSubFees != 0)
+                        {
+                            sa.Fees += saleSubFees;
+                            pa.Fees += saleSubFees;
+                        }
+                        break;
+                    }
+                    case "REFUND":
+                    case "RETURN":
+                    {
+                        // amount is already net of refunded fees/other adjustments; track Seller Central split separately
+                        refunds += amt;
+                        refundedSales += (ps + shc);
+                        refundedExpenses += (sf + ff + of);
+                        sa.Refunds += amt;
+                        pa.Refunds += amt;
+                        break;
+                    }
+                    case "SHIPPING_LABEL":
+                    {
+                        // Count shipping ONCE; NEVER add other_fees from SHIPPING_LABEL to otherFees
+                        if (extId.StartsWith("VEEQO_", StringComparison.OrdinalIgnoreCase)) veeqoShipping += amt;
+                        else if (plat == "AMAZON") amazonShipping += amt;
+                        else if (plat == "WALMART") walmartShipping += amt;
+                        else if (plat == "EBAY") ebayShipping += amt;
+                        else otherFees += amt;
+                        sa.Shipping += amt;
+                        pa.Shipping += amt;
+                        break;
+                    }
+                    case "FBA_FEE":
+                    {
+                        var fbaVal = ff != 0 ? ff : amt;
+                        fbaFees += fbaVal;
+                        sa.Fees += fbaVal;
+                        pa.Fees += fbaVal;
+                        break;
+                    }
+                    case "REFERRAL_FEE":
+                    {
+                        var refVal = sf != 0 ? sf : amt;
+                        referralFees += refVal;
+                        sa.Fees += refVal;
+                        pa.Fees += refVal;
+                        break;
+                    }
+                    case "OTHER_FEE":
+                    {
+                        otherFees += amt;
+                        sa.Fees += amt;
+                        pa.Fees += amt;
+                        break;
+                    }
+                    case "PACKING_FEE":
+                    {
+                        packingFees += amt;
+                        sa.Fees += amt;
+                        pa.Fees += amt;
+                        break;
+                    }
+                    case "SAFET_CLAIM":
+                    case "SAFE_T_CLAIM":
+                    {
+                        safetClaim += amt;
+                        break;
+                    }
+                    default:
+                    {
+                        // Remaining miscellaneous P&L fee rows (already excludes PAYOUT/TRANSFER/etc.)
+                        otherFees += amt;
+                        sa.Fees += amt;
+                        pa.Fees += amt;
+                        break;
+                    }
+                }
             }
 
             ledgerRows.Add(new
@@ -1949,19 +2364,80 @@ WHERE expense_date >= @es AND expense_date <= @ee
         }
     }
 
-    // Attach COGS to each SKU accumulator and sum into platform totals
+    // Platform/settlement/SKU-aware COGS allocation so sum(bySku.cogs) == sum(byPlatform.cogs) == settlement.cogs
+    bool isUnfilteredAll = !hasSettlement
+        && (string.IsNullOrWhiteSpace(platform) || platform.Equals("ALL", StringComparison.OrdinalIgnoreCase))
+        && (string.IsNullOrWhiteSpace(sku) || sku.Equals("ALL", StringComparison.OrdinalIgnoreCase))
+        && (string.IsNullOrWhiteSpace(txnType) || txnType.Equals("ALL", StringComparison.OrdinalIgnoreCase))
+        && string.IsNullOrWhiteSpace(search);
+
+    var matchedMovementSkuIds = new HashSet<ulong>();
     foreach (var sa in skuAcc.Values)
     {
-        if (sa.SkuId.HasValue && cogsBySkuId.TryGetValue(sa.SkuId.Value, out var sc))
-            sa.Cogs = sc;
+        if (!sa.SkuId.HasValue) continue;
+        var sid = sa.SkuId.Value;
+
+        decimal skuCogs = 0m;
+        if (isUnfilteredAll && cogsBySkuId.TryGetValue(sid, out var exactMovCogs))
+        {
+            // Exact movement total for ALL-platform date range
+            skuCogs = Math.Round(exactMovCogs, 2);
+            matchedMovementSkuIds.Add(sid);
+        }
+        else
+        {
+            // Weighted avg unit cost from movements in window (fallback to latest lot unit cost)
+            decimal unitCost = 0m;
+            if (unitCostBySkuId.TryGetValue(sid, out var wc) && wc > 0m) unitCost = wc;
+            else if (fallbackLotCostBySkuId.TryGetValue(sid, out var lc) && lc > 0m) unitCost = lc;
+            skuCogs = Math.Round(sa.UnitsSold * unitCost, 2);
+        }
+
+        if (skuCogs == 0m) continue;
+        sa.Cogs = skuCogs;
+
+        // Distribute skuCogs across platforms proportionally to units sold (last platform absorbs rounding cent)
+        var platUnits = sa.UnitsByPlatform
+            .Where(kv => kv.Value > 0 && !kv.Key.Equals("VEEQO", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var totalPlatUnits = platUnits.Sum(kv => kv.Value);
+        if (totalPlatUnits > 0)
+        {
+            decimal allocated = 0m;
+            for (int i = 0; i < platUnits.Count; i++)
+            {
+                var pKey = platUnits[i].Key;
+                var share = (i == platUnits.Count - 1)
+                    ? (skuCogs - allocated)
+                    : Math.Round(skuCogs * platUnits[i].Value / totalPlatUnits, 2);
+                allocated += share;
+                if (platAcc.TryGetValue(pKey, out var paTarget))
+                    paTarget.Cogs += share;
+            }
+        }
+    }
+
+    // For unfiltered ALL-platform views, keep exact movementTotalCogs even if a SKU had movements without a matched SALE row
+    totalCogs = skuAcc.Values.Sum(s => s.Cogs);
+    if (isUnfilteredAll && Math.Abs(movementTotalCogs - totalCogs) >= 0.01m)
+    {
+        var unmatchedCogs = cogsBySkuId
+            .Where(kv => !matchedMovementSkuIds.Contains(kv.Key))
+            .Sum(kv => kv.Value);
+        if (unmatchedCogs != 0m)
+        {
+            totalCogs = Math.Round(totalCogs + unmatchedCogs, 2);
+        }
     }
 
     var bySku = skuAcc.Values.Select(sa =>
     {
         var supply = Math.Round(sa.UnitsSold * AvgSupplyCostPerSale, 2);
-        var net = sa.GrossSales + sa.Refunds + sa.Fees + sa.Shipping - sa.Cogs - supply;
+        var rev = sa.GrossSales + sa.ShippingCredits;
+        var net = rev + sa.Refunds + sa.Fees + sa.Shipping - sa.Cogs - supply;
         var cost = Math.Abs(sa.Refunds) + Math.Abs(sa.Fees) + Math.Abs(sa.Shipping) + sa.Cogs + supply;
-        var margin = sa.GrossSales > 0 ? Math.Round((net / sa.GrossSales) * 100m, 1) : 0m;
+        var margin = rev > 0 ? Math.Round((net / rev) * 100m, 1) : 0m;
         var roi = cost > 0 ? Math.Round((net / cost) * 100m, 1) : 0m;
         return new
         {
@@ -1972,6 +2448,7 @@ WHERE expense_date >= @es AND expense_date <= @ee
             unitsSold = sa.UnitsSold,
             ordersCount = sa.OrderIds.Count,
             grossSales = sa.GrossSales,
+            shippingCredits = sa.ShippingCredits,
             refunds = sa.Refunds,
             fees = sa.Fees,
             shipping = sa.Shipping,
@@ -1983,12 +2460,13 @@ WHERE expense_date >= @es AND expense_date <= @ee
         };
     }).OrderByDescending(x => x.netProfit).ToList();
 
-    var byPlatform = platAcc.Values.Select(pa =>
+    var byPlatform = platAcc.Values.Where(pa => !pa.Platform.Equals("VEEQO", StringComparison.OrdinalIgnoreCase)).Select(pa =>
     {
         var supply = Math.Round(pa.UnitsSold * AvgSupplyCostPerSale, 2);
-        var net = pa.GrossSales + pa.Refunds + pa.Fees + pa.Shipping - pa.Cogs - pa.Expenses - supply;
+        var rev = pa.GrossSales + pa.ShippingCredits;
+        var net = rev + pa.Refunds + pa.Fees + pa.Shipping - pa.Cogs - pa.Expenses - supply;
         var cost = Math.Abs(pa.Refunds) + Math.Abs(pa.Fees) + Math.Abs(pa.Shipping) + pa.Cogs + pa.Expenses + supply;
-        var margin = pa.GrossSales > 0 ? Math.Round((net / pa.GrossSales) * 100m, 1) : 0m;
+        var margin = rev > 0 ? Math.Round((net / rev) * 100m, 1) : 0m;
         var roi = cost > 0 ? Math.Round((net / cost) * 100m, 1) : 0m;
         return new
         {
@@ -1996,6 +2474,7 @@ WHERE expense_date >= @es AND expense_date <= @ee
             unitsSold = pa.UnitsSold,
             ordersCount = pa.OrderIds.Count,
             grossSales = pa.GrossSales,
+            shippingCredits = pa.ShippingCredits,
             refunds = pa.Refunds,
             fees = pa.Fees,
             shipping = pa.Shipping,
@@ -2013,22 +2492,29 @@ WHERE expense_date >= @es AND expense_date <= @ee
         .OrderByDescending(e => e.total)
         .ToList();
 
+    var revenueTotal = grossSales + shippingCredits + refunds + safetClaim;
+    var revenueBase = grossSales + shippingCredits;
     var shippingTotal = veeqoShipping + amazonShipping + walmartShipping + ebayShipping;
     var feesTotal = referralFees + packingFees + fbaFees + otherFees;
     var supplyCost = Math.Round(unitsSold * AvgSupplyCostPerSale, 2);
     var totalCosts = Math.Abs(feesTotal) + Math.Abs(shippingTotal) + Math.Abs(totalCogs) + Math.Abs(supplyCost) + Math.Abs(expensesTotal) + Math.Abs(refunds);
-    var netProfit = grossSales + refunds + safetClaim + feesTotal + shippingTotal - totalCogs - supplyCost - expensesTotal;
+    var netProfit = revenueTotal + feesTotal + shippingTotal - totalCogs - supplyCost - expensesTotal;
     var roiPct = totalCosts > 0 ? Math.Round((netProfit / totalCosts) * 100m, 1) : 0m;
-    var marginPct = grossSales > 0 ? Math.Round((netProfit / grossSales) * 100m, 1) : 0m;
+    var marginPct = revenueBase > 0 ? Math.Round((netProfit / revenueBase) * 100m, 1) : 0m;
 
     return Results.Ok(new
     {
         startDate = sd.ToString("yyyy-MM-dd"),
         endDate = ed.ToString("yyyy-MM-dd"),
+        selectedSettlement,
         settlement = new
         {
             grossSales,
+            shippingCredits,
+            revenueTotal,
             refunds,
+            refundedSales,
+            refundedExpenses,
             safetClaim,
             referralFees,
             packingFees,
@@ -2154,7 +2640,12 @@ record ParsedImportRow(
     string PlatformSku,
     string ExternalOrderId,
     string SettlementId,
-    string Description);
+    string Description,
+    decimal SalesTax = 0m,
+    string? TxnStatus = null,
+    DateTime? ReleaseDate = null,
+    string? Fulfillment = null,
+    string? ShipState = null);
 
 record SkuCreateRequest(string SkuCode, string? Title, string? ImagePath);
 record SkuUpdateRequest(string? SkuCode, string? Title, string? ImagePath);
@@ -2230,8 +2721,10 @@ class PnlSkuAccum
     public string Title { get; set; } = "";
     public string? PhotoUrl { get; set; }
     public int UnitsSold { get; set; }
+    public Dictionary<string, int> UnitsByPlatform { get; } = new(StringComparer.OrdinalIgnoreCase);
     public HashSet<string> OrderIds { get; } = new(StringComparer.OrdinalIgnoreCase);
     public decimal GrossSales { get; set; }
+    public decimal ShippingCredits { get; set; }
     public decimal Refunds { get; set; }
     public decimal Fees { get; set; }
     public decimal Shipping { get; set; }
@@ -2244,6 +2737,7 @@ class PnlPlatformAccum
     public int UnitsSold { get; set; }
     public HashSet<string> OrderIds { get; } = new(StringComparer.OrdinalIgnoreCase);
     public decimal GrossSales { get; set; }
+    public decimal ShippingCredits { get; set; }
     public decimal Refunds { get; set; }
     public decimal Fees { get; set; }
     public decimal Shipping { get; set; }
